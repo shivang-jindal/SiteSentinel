@@ -23,6 +23,17 @@
   .tabular { font-variant-numeric: tabular-nums; }
   .skip-link { position: absolute; left: -9999px; top: 0; z-index: 100; padding: 8px 16px; background: var(--color-brand-500); color: #04251c; border-radius: 0 0 8px 0; }
   .skip-link:focus { left: 0; }
+  .btn { display: inline-flex; align-items: center; justify-content: center; gap: .5rem; height: 2.5rem; padding: 0 1rem; border-radius: .5rem; border: 1px solid transparent; font-size: .875rem; font-weight: 500; line-height: 1; text-decoration: none; cursor: pointer; transition: background-color .15s, color .15s, border-color .15s, opacity .15s; }
+  .btn:disabled { opacity: .6; cursor: not-allowed; }
+  .btn-sm { height: 2rem; padding: 0 .75rem; font-size: .8125rem; }
+  .btn-primary { background: var(--color-brand-600); color: #fff; }
+  .btn-primary:hover:not(:disabled) { background: var(--color-brand-700); }
+  .btn-secondary { background: var(--color-surface-raised); color: var(--color-ink); border-color: var(--color-line-strong); }
+  .btn-secondary:hover:not(:disabled) { background: var(--color-surface-sunken); }
+  .btn-ghost { background: transparent; color: var(--color-ink-muted); }
+  .btn-ghost:hover:not(:disabled) { background: var(--color-surface-sunken); color: var(--color-ink); }
+  .btn-danger { background: var(--color-danger); color: #fff; }
+  .page-header { margin-bottom: 1.25rem; }
 }
 html[data-theme='dark'] {
   color-scheme: dark;
@@ -32,3 +43,10 @@ html[data-theme='dark'] {
   --color-brand-50: #0d3329; --color-brand-100: #164b3c; --color-brand-700: #34d399; --color-brand-800: #a7f3d0;
 }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .001ms !important; animation-iteration-count: 1 !important; transition-duration: .001ms !important; } }
+
+.dashboard-hero {
+  position: relative;
+  background: linear-gradient(120deg, rgb(0 229 160 / .14), rgb(16 27 37 / .94) 55%, rgb(0 229 160 / .04));
+}
+.dashboard-kicker { color: var(--color-brand-400); font-size: .7rem; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; }
+.dashboard-orbit { position: absolute; right: 7%; top: 50%; width: 10rem; height: 10rem; border: 1px solid rgb(0 229 160 / .25); border-radius: 999px; transform: translateY(-50%); box-shadow: 0 0 0 1.5rem rgb(0 229 160 / .04), 0 0 0 3rem rgb(0 229 160 / .025); }

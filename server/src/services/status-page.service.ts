@@ -50,7 +50,7 @@ export interface CreateStatusPageInput {
   monitors: StatusPageMonitorInput[];
 }
 
-export type UpdateStatusPageInput = Partial<Omit<CreateStatusPageInput, 'customDomain'>>;
+export type UpdateStatusPageInput = Partial<CreateStatusPageInput>;
 
 export class StatusPageService {
   constructor(
@@ -162,6 +162,9 @@ export class StatusPageService {
           ...(input.patch.description !== undefined ? { description: input.patch.description } : {}),
           ...(input.patch.logoUrl !== undefined ? { logoUrl: input.patch.logoUrl } : {}),
           ...(input.patch.published !== undefined ? { published: input.patch.published } : {}),
+          ...(input.patch.customDomain !== undefined
+            ? { customDomain: input.patch.customDomain, customDomainVerified: false }
+            : {}),
           updatedAt: new Date(),
         })
         .where(and(eq(statusPages.id, input.pageId), eq(statusPages.organizationId, input.organizationId)));

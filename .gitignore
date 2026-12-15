@@ -11,3 +11,4 @@ playwright-report/
 test-results/
 .DS_Store
 Thumbs.db
+.codex-test-temp/

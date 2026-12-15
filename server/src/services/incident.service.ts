@@ -15,6 +15,7 @@
 import { and, desc, eq, gte, inArray, isNull, lte, sql, type SQL } from 'drizzle-orm';
 
 import type {
+  IncidentActivityItem,
   IncidentDetail,
   IncidentListItem,
   IncidentSeverity,
@@ -497,6 +498,44 @@ export class IncidentService {
       .limit(limit);
     const links = rows.length > 0 ? await this.monitorLinks(rows.map((row) => row.id)) : new Map();
     return rows.map((row) => this.toListItem(row, links.get(row.id) ?? []));
+  }
+
+  /**
+   * Organization-wide incident activity feed: the persisted timeline entries
+   * (detected, acknowledged, notes, updates, resolved) joined to their
+   * incident, newest first. Read-only and tenant scoped.
+   */
+  async activity(organizationId: string, limit = 12): Promise<IncidentActivityItem[]> {
+    const rows = await this.db
+      .select({
+        id: incidentEvents.id,
+        incidentId: incidents.id,
+        incidentTitle: incidents.title,
+        incidentStatus: incidents.status,
+        incidentSeverity: incidents.severity,
+        eventType: incidentEvents.eventType,
+        message: incidentEvents.message,
+        actorName: users.displayName,
+        createdAt: incidentEvents.createdAt,
+      })
+      .from(incidentEvents)
+      .innerJoin(incidents, eq(incidents.id, incidentEvents.incidentId))
+      .leftJoin(users, eq(users.id, incidentEvents.actorUserId))
+      .where(eq(incidentEvents.organizationId, organizationId))
+      .orderBy(desc(incidentEvents.createdAt))
+      .limit(Math.min(Math.max(limit, 1), 50));
+
+    return rows.map((row) => ({
+      id: row.id,
+      incidentId: row.incidentId,
+      incidentTitle: row.incidentTitle,
+      incidentStatus: row.incidentStatus as IncidentStatus,
+      incidentSeverity: row.incidentSeverity as IncidentSeverity,
+      eventType: row.eventType as IncidentActivityItem['eventType'],
+      message: row.message,
+      actorName: row.actorName,
+      createdAt: row.createdAt.toISOString(),
+    }));
   }
 
   async openCount(organizationId: string): Promise<number> {

@@ -21,6 +21,8 @@ import type {
   MonitorState,
   MonitorSummary,
   Paginated,
+  SslCertificateOverview,
+  SslCertificateOverviewItem,
   SslCertificateReport,
   UptimePoint,
   UptimeReport,
@@ -676,7 +678,10 @@ export class MonitorService {
       };
     }
 
-    const daysRemaining = Math.floor((row.tlsExpiryAt.getTime() - row.checkedAt.getTime()) / 86_400_000);
+    // Days remaining is always measured from *now*, never from the moment the
+    // handshake ran: an old check must not make a certificate look younger
+    // than it is (Part F / F4).
+    const daysRemaining = Math.floor((row.tlsExpiryAt.getTime() - Date.now()) / 86_400_000);
     return {
       host,
       checkedAt: row.checkedAt.toISOString(),
@@ -692,6 +697,110 @@ export class MonitorService {
       selfSigned: row.tlsSelfSigned,
       warningLevelDays: warningLevelFor(daysRemaining),
       safeMessage: row.safeMessage ?? '',
+    };
+  }
+
+  /**
+   * Organization-wide certificate inventory for the dashboard.
+   *
+   * Every figure comes from a persisted TLS handshake. A monitor with no
+   * handshake is listed as unavailable and is never counted as expired, and a
+   * certificate's countdown is computed from the current time so a stale check
+   * cannot hide an expiry.
+   */
+  async sslOverview(organizationId: string): Promise<SslCertificateOverview> {
+    const now = new Date();
+    const monitorRows = await this.db
+      .select({
+        id: monitors.id,
+        name: monitors.name,
+        monitorType: monitors.monitorType,
+        target: monitors.targetUrlOrHost,
+      })
+      .from(monitors)
+      .where(and(eq(monitors.organizationId, organizationId), isNull(monitors.archivedAt)))
+      .orderBy(asc(monitors.name));
+
+    // DISTINCT ON keeps exactly the newest handshake per monitor, so the
+    // inventory stays a single bounded query regardless of how much check
+    // history the organization has accumulated.
+    const checkRows = await this.db
+      .selectDistinctOn([monitorChecks.monitorId], {
+        monitorId: monitorChecks.monitorId,
+        checkedAt: monitorChecks.checkedAt,
+        tlsExpiryAt: monitorChecks.tlsExpiryAt,
+        tlsIssuer: monitorChecks.tlsIssuer,
+        tlsProtocol: monitorChecks.tlsProtocol,
+        tlsChainValid: monitorChecks.tlsChainValid,
+        tlsSelfSigned: monitorChecks.tlsSelfSigned,
+        safeMessage: monitorChecks.safeMessage,
+      })
+      .from(monitorChecks)
+      .where(
+        and(
+          eq(monitorChecks.organizationId, organizationId),
+          sql`${monitorChecks.tlsExpiryAt} is not null`,
+        ),
+      )
+      .orderBy(monitorChecks.monitorId, desc(monitorChecks.checkedAt));
+
+    const latest = new Map(checkRows.map((row) => [row.monitorId, row]));
+
+    const certificates: SslCertificateOverviewItem[] = [];
+    for (const monitor of monitorRows) {
+      const check = latest.get(monitor.id);
+      if (monitor.monitorType !== 'ssl_certificate' && !check) continue;
+      const host =
+        hostnameFromUrl(monitor.target) ?? normalizeHostname(monitor.target.split(':')[0] ?? '');
+      const daysRemaining =
+        check?.tlsExpiryAt !== undefined && check?.tlsExpiryAt !== null
+          ? Math.floor((check.tlsExpiryAt.getTime() - now.getTime()) / 86_400_000)
+          : null;
+      certificates.push({
+        monitorId: monitor.id,
+        monitorName: monitor.name,
+        monitorType: monitor.monitorType as SslCertificateOverviewItem['monitorType'],
+        host,
+        available: Boolean(check),
+        checkedAt: check?.checkedAt.toISOString() ?? null,
+        expiresAt: check?.tlsExpiryAt?.toISOString() ?? null,
+        daysRemaining,
+        warningLevelDays: daysRemaining === null ? null : warningLevelFor(daysRemaining),
+        issuer: check?.tlsIssuer ?? null,
+        protocol: check?.tlsProtocol ?? null,
+        chainValid: check?.tlsChainValid ?? null,
+        selfSigned: check?.tlsSelfSigned ?? null,
+        safeMessage:
+          check?.safeMessage ??
+          'No TLS handshake has been recorded yet. The certificate is reported as unavailable until a real check runs.',
+      });
+    }
+
+    certificates.sort((a, b) => {
+      if (a.daysRemaining === null && b.daysRemaining === null) return a.monitorName.localeCompare(b.monitorName);
+      if (a.daysRemaining === null) return 1;
+      if (b.daysRemaining === null) return -1;
+      return a.daysRemaining - b.daysRemaining;
+    });
+
+    const available = certificates.filter((item) => item.available);
+    return {
+      generatedAt: now.toISOString(),
+      totals: {
+        monitors: certificates.length,
+        available: available.length,
+        expired: available.filter((item) => (item.daysRemaining ?? 0) < 0).length,
+        expiringSoon: available.filter((item) => {
+          const days = item.daysRemaining ?? Number.POSITIVE_INFINITY;
+          return days >= 0 && days <= 7;
+        }).length,
+        expiring: available.filter((item) => {
+          const days = item.daysRemaining ?? Number.POSITIVE_INFINITY;
+          return days >= 0 && days <= 30;
+        }).length,
+        unavailable: certificates.length - available.length,
+      },
+      certificates,
     };
   }
 
@@ -906,8 +1015,16 @@ export function toCheckView(row: typeof monitorChecks.$inferSelect): MonitorChec
   };
 }
 
+/**
+ * The most urgent certificate warning lead time that has been crossed.
+ *
+ * Levels escalate as expiry approaches (30 -> 14 -> 7 -> 3 -> 1) so each new
+ * threshold produces a distinct alert idempotency key instead of one "30"
+ * warning that never changes. `null` means the certificate is not close enough
+ * to expiry to warn about it.
+ */
 export function warningLevelFor(daysRemaining: number): number | null {
-  for (const level of [30, 14, 7, 3, 1]) {
+  for (const level of [1, 3, 7, 14, 30]) {
     if (daysRemaining <= level) return level;
   }
   return null;

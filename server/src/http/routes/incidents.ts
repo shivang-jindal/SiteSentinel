@@ -1,4 +1,5 @@
 import { Router } from 'express';
+import { z } from 'zod';
 
 import {
   acknowledgeIncidentSchema,
@@ -22,6 +23,21 @@ export function incidentRouter(services: Services): Router {
     asyncHandler(async (req, res) => {
       const query = req.query as unknown as Parameters<typeof services.incidents.list>[1];
       res.json(await services.incidents.list(req.organization!.id, query));
+    }),
+  );
+
+  /**
+   * Organization-wide activity feed. Registered before `/:incidentId` so the
+   * literal path is not treated as an incident id.
+   */
+  router.get(
+    '/activity',
+    validate({
+      query: z.object({ limit: z.coerce.number().int().min(1).max(50).default(12) }),
+    }),
+    asyncHandler(async (req, res) => {
+      const { limit } = req.query as unknown as { limit: number };
+      res.json({ activity: await services.incidents.activity(req.organization!.id, limit) });
     }),
   );
 

@@ -11,14 +11,29 @@ export function todayIso(timezone = 'UTC'): string {
   return formatDateInTimeZone(new Date(), timezone);
 }
 
+/**
+ * `Intl.DateTimeFormat` construction is expensive and this module formats the
+ * same timezone thousands of times while expanding a recurrence, so one
+ * formatter per timezone is cached for the life of the process.
+ */
+const dateFormatters = new Map<string, Intl.DateTimeFormat>();
+
+function dateFormatterFor(timezone: string): Intl.DateTimeFormat {
+  let formatter = dateFormatters.get(timezone);
+  if (!formatter) {
+    formatter = new Intl.DateTimeFormat('en-CA', {
+      timeZone: timezone,
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+    });
+    dateFormatters.set(timezone, formatter);
+  }
+  return formatter;
+}
+
 export function formatDateInTimeZone(date: Date, timezone: string): string {
-  const formatter = new Intl.DateTimeFormat('en-CA', {
-    timeZone: timezone,
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-  });
-  return formatter.format(date);
+  return dateFormatterFor(timezone).format(date);
 }
 
 /** `YYYY-MM-DD` -> `YYYY-MM-DDTHH:MM:SSZ` (start of that UTC day). */
@@ -55,6 +70,11 @@ export function isValidIsoDate(value: string): boolean {
 /**
  * Convert a wall-clock time in `timezone` to a UTC instant.
  * Returns `null` for a local time that does not exist (spring-forward gap).
+ *
+ * The zone offset is derived from the formatted local time at the target
+ * instant and corrected once, instead of scanning every possible offset - a
+ * recurrence over hundreds of days would otherwise construct hundreds of
+ * thousands of `Intl` formatters.
  */
 export function zonedWallClockToUtc(
   date: string,
@@ -64,32 +84,65 @@ export function zonedWallClockToUtc(
   const target = Date.parse(`${date}T${time}:00.000Z`);
   if (Number.isNaN(target)) return null;
 
-  for (let offsetMinutes = -14 * 60; offsetMinutes <= 14 * 60; offsetMinutes += 15) {
-    const candidate = new Date(target - offsetMinutes * 60_000);
-    if (formatDateInTimeZone(candidate, timezone) === date) {
-      const parts = new Intl.DateTimeFormat('en-GB', {
-        timeZone: timezone,
-        hour: '2-digit',
-        minute: '2-digit',
-        hour12: false,
-      }).format(candidate);
-      if (parts === time) return candidate;
-    }
+  const firstOffset = timezoneOffsetMs(new Date(target), timezone);
+  let candidate = target - firstOffset;
+  const secondOffset = timezoneOffsetMs(new Date(candidate), timezone);
+  if (secondOffset !== firstOffset) candidate = target - secondOffset;
+
+  const resolved = new Date(candidate);
+  const parts = zonedParts(resolved, timezone);
+  if (formatDateInTimeZone(resolved, timezone) !== date) return null;
+  if (`${pad2(parts.hour)}:${pad2(parts.minute)}` !== time) return null;
+  return resolved;
+}
+
+const partsFormatters = new Map<string, Intl.DateTimeFormat>();
+
+function partsFormatterFor(timezone: string): Intl.DateTimeFormat {
+  let formatter = partsFormatters.get(timezone);
+  if (!formatter) {
+    formatter = new Intl.DateTimeFormat('en-US', {
+      timeZone: timezone,
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+      hour: '2-digit',
+      minute: '2-digit',
+      second: '2-digit',
+      hourCycle: 'h23',
+    });
+    partsFormatters.set(timezone, formatter);
   }
-  return null;
+  return formatter;
+}
+
+function zonedParts(
+  instant: Date,
+  timezone: string,
+): { year: number; month: number; day: number; hour: number; minute: number; second: number } {
+  const parts = partsFormatterFor(timezone).formatToParts(instant);
+  const get = (type: string) => Number(parts.find((part) => part.type === type)?.value ?? '0');
+  return {
+    year: get('year'),
+    month: get('month'),
+    day: get('day'),
+    hour: get('hour'),
+    minute: get('minute'),
+    second: get('second'),
+  };
+}
+
+/** Offset of `timezone` at an instant in milliseconds (`local = UTC + offset`). */
+function timezoneOffsetMs(instant: Date, timezone: string): number {
+  const parts = zonedParts(instant, timezone);
+  const asUtc = Date.UTC(parts.year, parts.month - 1, parts.day, parts.hour, parts.minute, parts.second);
+  return asUtc - Math.floor(instant.getTime() / 1000) * 1000;
 }
 
 /** Minutes since midnight in `timezone` for an instant. */
 export function minutesSinceMidnightInZone(instant: Date, timezone: string): number {
-  const parts = new Intl.DateTimeFormat('en-GB', {
-    timeZone: timezone,
-    hour: '2-digit',
-    minute: '2-digit',
-    hour12: false,
-  }).formatToParts(instant);
-  const hour = Number(parts.find((part) => part.type === 'hour')?.value ?? '0');
-  const minute = Number(parts.find((part) => part.type === 'minute')?.value ?? '0');
-  return hour * 60 + minute;
+  const parts = zonedParts(instant, timezone);
+  return parts.hour * 60 + parts.minute;
 }
 
 export function isValidTimeZone(timezone: string): boolean {

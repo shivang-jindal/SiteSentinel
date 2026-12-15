@@ -15,6 +15,20 @@ import { idParamSchema, withOrganization } from './params.js';
 export function sslRouter(services: Services): Router {
   const router = Router({ mergeParams: true });
 
+  /**
+   * Organization-wide certificate inventory. Registered before `/:monitorId`
+   * so the literal path is never swallowed by the id parameter.
+   */
+  router.get(
+    '/',
+    asyncHandler(async (req, res) => {
+      res.json({
+        ...(await services.monitors.sslOverview(req.organization!.id)),
+        note: 'Countdowns are measured from now against the expiry reported by the last real TLS handshake. A monitor without a handshake is "unavailable", never "expired".',
+      });
+    }),
+  );
+
   router.get(
     '/:monitorId',
     validate({ params: withOrganization({ monitorId: idParamSchema }) }),

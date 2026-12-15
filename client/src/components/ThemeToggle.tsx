@@ -3,9 +3,12 @@ import { useEffect, useState } from 'react';
 type Theme = 'light' | 'dark';
 
 export function ThemeToggle() {
-  const [theme, setTheme] = useState<Theme>(() =>
-    document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light',
-  );
+  const [theme, setTheme] = useState<Theme>(() => {
+    const stored = localStorage.getItem('sitesentinel-theme');
+    if (stored === 'light' || stored === 'dark') return stored;
+    // The shipped palette is dark; only an explicit light preference changes it.
+    return document.documentElement.dataset.theme === 'light' ? 'light' : 'dark';
+  });
 
   useEffect(() => {
     document.documentElement.dataset.theme = theme;

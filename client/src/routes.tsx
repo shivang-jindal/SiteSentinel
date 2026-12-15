@@ -3,21 +3,20 @@ import { Navigate, Route, Routes, useNavigate, useParams } from 'react-router-do
 import { AppShell } from './components/AppShell';
 import { SessionProvider, useSession } from './lib/session';
 import { AcceptInvitationPage } from './pages/AcceptInvitation';
+import { AlertsPage } from './pages/Alerts';
+import { CreateMonitorPage } from './pages/CreateMonitor';
 import { CreateOrganizationPage } from './pages/CreateOrganization';
 import { DashboardPage } from './pages/Dashboard';
+import { IncidentDetailPage } from './pages/IncidentDetail';
+import { IncidentsPage } from './pages/Incidents';
 import { LoginPage } from './pages/Login';
+import { MaintenancePage } from './pages/Maintenance';
 import { MonitorsPage } from './pages/Monitors';
 import { MonitorDetailPage } from './pages/MonitorDetail';
 import { NotFoundPage } from './pages/NotFound';
+import { PublicStatusPage } from './pages/PublicStatus';
 import { SettingsPage } from './pages/Settings';
-import {
-  IncidentsPage,
-  IncidentDetailPage,
-  AlertsPage,
-  MaintenancePage,
-  StatusPagesPage,
-  CreateMonitorPage,
-} from './pages/Stubs';
+import { StatusPagesPage } from './pages/StatusPages';
 
 function FullPageLoading() {
   return (
@@ -101,6 +100,7 @@ export function AppRouter() {
     <SessionProvider>
       <Routes>
         <Route path="/login" element={<LoginPage />} />
+        <Route path="/status/:slug" element={<PublicStatusPage />} />
         <Route path="/register" element={<Navigate to="/login" replace />} />
         <Route path="/forgot-password" element={<Navigate to="/login" replace />} />
         <Route path="/reset-password" element={<Navigate to="/login" replace />} />

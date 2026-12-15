@@ -160,11 +160,27 @@ async function main(): Promise<void> {
       },
     });
 
+    const now = new Date();
+    const maintenance = await services.maintenance.create({
+      organizationId: organization.id,
+      actorUserId: user.id,
+      name: 'Weekly platform maintenance',
+      startsAt: now,
+      endsAt: new Date(now.getTime() + 3_600_000),
+      timezone: organization.timezone,
+      recurrence: { kind: 'weekly', weekdays: [7], timeOfDay: '03:00', durationMinutes: 60 },
+      reason: 'Routine database and dependency maintenance. Checks keep running.',
+      enabled: true,
+      suppressNotifications: true,
+      monitorIds: [created.id, keyword.id, certificate.id],
+    });
+
     console.log('[db:seed] demo workspace created.');
     console.log(`           email:        ${DEMO_EMAIL}`);
     console.log(`           password:     ${DEMO_PASSWORD}`);
     console.log(`           organization: ${organization.name} (${organization.slug})`);
     console.log(`           monitors:     ${created.id}, ${keyword.id}, ${certificate.id}`);
+    console.log(`           maintenance:  ${maintenance.name} (${maintenance.id})`);
     console.log(`           status page:  ${page.slug} (unpublished - publish it in Settings > Status page)`);
     console.log('');
     console.log('No check results were invented. Run the worker to perform real probes:');

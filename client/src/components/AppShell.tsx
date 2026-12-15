@@ -21,12 +21,11 @@ const NAV: NavItem[] = [
     label: 'Dashboard',
     icon: <Icon path="M3 10.5 10 4l7 6.5M5 9.5V16h10V9.5" />,
   },
-  { to: '/checks', label: 'Checks', icon: <Icon path="M5 2.5h6l4 4v11H5zM11 2.5v4h4" /> },
-  { to: '/customers', label: 'Customers', icon: <Icon path="M7 9a3 3 0 1 0 0-6 3 3 0 0 0 0 6ZM3 17a4 4 0 0 1 8 0M13 6a2.5 2.5 0 1 1 0 5M14 17a3.5 3.5 0 0 1 3-3.4" /> },
-  { to: '/payments', label: 'Payments', icon: <Icon path="M2.5 6.5h15v9h-15zM2.5 10h15M5.5 14h3" /> },
-  { to: '/reports', label: 'Reports', icon: <Icon path="M4 16V9M8 16V5M12 16v-4M16 16V7" /> },
-  { to: '/reminders', label: 'Reminders', icon: <Icon path="M10 3a5 5 0 0 0-5 5v3l-1.5 2.5h13L15 11V8a5 5 0 0 0-5-5ZM8 15a2 2 0 0 0 4 0" /> },
-  { to: '/integrations', label: 'Integrations', icon: <Icon path="M8 5H6a3 3 0 0 0 0 6h1M12 5h2a3 3 0 0 1 0 6h-1M7 10h6" /> },
+  { to: '/monitors', label: 'Monitors', icon: <Icon path="M10 3a7 7 0 1 0 0 14 7 7 0 0 0 0-14ZM10 6.5V10l2.5 1.5" /> },
+  { to: '/incidents', label: 'Incidents', icon: <Icon path="M10 6.5v4.5M10 14h.01M8.6 2.9 2.3 14.4A1.6 1.6 0 0 0 3.7 17h12.6a1.6 1.6 0 0 0 1.4-2.6L11.4 2.9a1.6 1.6 0 0 0-2.8 0Z" /> },
+  { to: '/maintenance', label: 'Maintenance', icon: <Icon path="M11 2.5 4 11h4.5L9 17.5 16 9h-4.5z" /> },
+  { to: '/status-pages', label: 'Status pages', icon: <Icon path="M3 4.5h14v9H3zM7 17h6M10 13.5V17M6.5 8h4M6.5 10.5h7" /> },
+  { to: '/alerts', label: 'Alerts', icon: <Icon path="M10 3a5 5 0 0 0-5 5v3l-1.5 2.5h13L15 11V8a5 5 0 0 0-5-5ZM8 15a2 2 0 0 0 4 0" /> },
   { to: '/settings', label: 'Settings', icon: <Icon path="M10 12.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5ZM10 2.5v2M10 15.5v2M4.7 4.7l1.4 1.4M13.9 13.9l1.4 1.4M2.5 10h2M15.5 10h2M4.7 15.3l1.4-1.4M13.9 6.1l1.4-1.4" /> },
 ];
 
@@ -87,7 +86,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         <Brand organizationName={activeOrganization?.organizationName ?? 'SiteSentinel'} />
         {navigation}
         <footer className="border-t border-line p-4 text-xs text-ink-subtle">
-          SiteSentinel tracks checks and payments. It is not a bank or payment processor.
+          Availability, certificate and domain signals. Status is only as fresh as the last probe.
         </footer>
       </aside>
 

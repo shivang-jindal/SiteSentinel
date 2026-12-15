@@ -222,6 +222,45 @@ export interface DomainCheckReport {
   safeMessage: string;
 }
 
+export interface SslCertificateOverviewItem {
+  monitorId: string;
+  monitorName: string;
+  monitorType: MonitorType;
+  host: string;
+  /** `false` when no TLS handshake has been recorded - never "expired". */
+  available: boolean;
+  checkedAt: string | null;
+  expiresAt: string | null;
+  /** Whole days from the current time. Negative when the certificate expired. */
+  daysRemaining: number | null;
+  /** Highest lead time crossed (30/14/7/3/1), from the current time. */
+  warningLevelDays: number | null;
+  issuer: string | null;
+  protocol: string | null;
+  chainValid: boolean | null;
+  selfSigned: boolean | null;
+  safeMessage: string;
+}
+
+/**
+ * Organization-wide certificate inventory. One row per monitor that either is
+ * an SSL certificate monitor or has recorded a real TLS handshake, ordered by
+ * urgency (expired first, then soonest expiry). Monitors without a handshake
+ * are reported as unavailable, never as expired.
+ */
+export interface SslCertificateOverview {
+  generatedAt: string;
+  totals: {
+    monitors: number;
+    available: number;
+    expired: number;
+    expiringSoon: number;
+    expiring: number;
+    unavailable: number;
+  };
+  certificates: SslCertificateOverviewItem[];
+}
+
 /* -------------------------------------------------------------------------- */
 /* Incidents                                                                  */
 /* -------------------------------------------------------------------------- */
@@ -250,6 +289,19 @@ export interface IncidentEvent {
   actorName: string | null;
   createdAt: string;
   metadata: Record<string, unknown> | null;
+}
+
+/** One entry in the organization-wide incident activity feed. */
+export interface IncidentActivityItem {
+  id: string;
+  incidentId: string;
+  incidentTitle: string;
+  incidentStatus: IncidentStatus;
+  incidentSeverity: IncidentSeverity;
+  eventType: IncidentEventType;
+  message: string;
+  actorName: string | null;
+  createdAt: string;
 }
 
 export interface IncidentDetail extends IncidentListItem {

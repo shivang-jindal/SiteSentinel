@@ -15,12 +15,13 @@
 
 - **Multi-Protocol Probes**: HTTP/HTTPS, TCP, SSL/TLS, DNS
 - **SSRF-Hardened**: IPv4/IPv6 allow/deny lists, NAT64/loopback protection
-- **Incidents**: Auto-open/close, severity, escalation policies
+- **Incidents**: Auto-open/close, severity, escalation policies, persisted timeline with acknowledge, notes and resolution
 - **Alert Channels**: Email, webhook, PagerDuty, Slack
 - **Status Pages**: Public/private, custom domains, branding
-- **Maintenance Windows**: Scheduled, suppressed alerts
-- **SSL/TLS**: Expiry tracking, chain validation, OCSP
-- **133 Tests**: Engine, SSRF, probe tests (all passing)
+- **Maintenance Windows**: Scheduled, suppressed alerts, timezone-aware recurrence
+- **SSL/TLS**: Expiry tracking with a live countdown, chain validation, OCSP
+- **Operations UI**: Dashboard, monitor detail, incident center, maintenance manager, status pages, alert rules and organization settings
+- **Tests**: Engine, SSRF, probe, certificate, incident, maintenance and status-page suites (all passing)
 
 ---
 
@@ -58,6 +59,8 @@ SiteSentinel/
 **Auth**: Google sign-in · server-verified Firebase ID tokens · HTTP-only session cookies  
 **Probes**: SSRF-hardened HTTP/TCP/SSL/DNS · IPv4/IPv6 allow/deny  
 **Jobs**: DB-backed queue (`FOR UPDATE SKIP LOCKED`) · separate worker
+
+**Operations guide**: [docs/MONITORING.md](docs/MONITORING.md) - uptime math, certificate countdown, incident timeline, maintenance recurrence and status-page redaction.
 
 ---
 
@@ -118,7 +121,7 @@ server (`npm run db:seed && npm run dev`).
 | `npm run dev` | Start dev servers (client + server) |
 | `npm run build` | Production build |
 | `npm run verify` | Typecheck + Lint + Test + Build |
-| `npm test` | Unit/integration tests (133 passing) |
+| `npm test` | Unit/integration tests (160 passing) |
 | `npm run db:generate` | Generate Drizzle migrations |
 | `npm run db:migrate` | Run migrations |
 | `npm run smoke` | Smoke test against running instance |
