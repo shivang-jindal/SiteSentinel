@@ -17,7 +17,7 @@ import {
   Select,
 } from '../components/ui';
 import { api, ApiError } from '../lib/api';
-import { formatDateTime } from '../lib/format';
+import { countLabel, formatDateTime } from '../lib/format';
 import { useSession } from '../lib/session';
 
 interface AlertsResponse {
@@ -174,7 +174,12 @@ export function AlertsPage() {
         description="Channels receive notifications; rules decide which event reaches which channel."
         actions={
           <div className="flex gap-2">
-            <Button variant="secondary" onClick={() => setRuleOpen(true)} disabled={(alerts.data?.channels.length ?? 0) === 0}>
+            <Button
+              variant="secondary"
+              onClick={() => setRuleOpen(true)}
+              disabled={(alerts.data?.channels.length ?? 0) === 0}
+              title={(alerts.data?.channels.length ?? 0) === 0 ? 'Create an alert channel first' : undefined}
+            >
               New rule
             </Button>
             <Button variant="primary" onClick={() => setChannelOpen(true)}>
@@ -184,7 +189,7 @@ export function AlertsPage() {
         }
       />
 
-      <div className="mb-4 rounded-lg border border-line bg-surface-raised px-4 py-3 text-[13px] text-ink-muted">
+      <div className="mb-4 rounded-lg border border-line bg-surface-raised px-4 py-3 text-sm text-ink-muted">
         <span className="font-medium text-ink">Email provider: {alerts.data?.email.provider ?? '…'}</span>
         {alerts.data ? ` · ${alerts.data.email.detail}` : ''}
         {alerts.data && !alerts.data.email.deliversMessages ? (
@@ -193,7 +198,7 @@ export function AlertsPage() {
       </div>
 
       {revealedSecret ? (
-        <div className="mb-4 rounded-lg border border-warning/30 bg-warning-soft px-4 py-3 text-[13px] text-ink">
+        <div className="mb-4 rounded-lg border border-warning/30 bg-warning-soft px-4 py-3 text-sm text-ink">
           <p className="font-medium">Webhook signing secret - shown once</p>
           <code className="mt-1 block break-all rounded bg-surface-sunken px-2 py-1 text-xs">{revealedSecret}</code>
           <div className="mt-2 flex gap-2">
@@ -215,13 +220,13 @@ export function AlertsPage() {
       ) : null}
 
       <div className="grid gap-4 lg:grid-cols-3">
-        <section className="card lg:col-span-2">
+        <section className="card min-w-0 lg:col-span-2">
           <header className="border-b border-line px-4 py-3">
             <h2>Channels</h2>
-            <p className="mt-0.5 text-[13px] text-ink-muted">{alerts.data?.note ?? 'Loading channels…'}</p>
+            <p className="mt-0.5 text-sm text-ink-muted">{alerts.data?.note ?? 'Loading channels…'}</p>
           </header>
           {alerts.isLoading ? (
-            <p className="px-4 py-4 text-[13px] text-ink-muted">Loading channels…</p>
+            <p className="px-4 py-4 text-sm text-ink-muted">Loading channels…</p>
           ) : alerts.isError ? (
             <div className="p-4">
               <ErrorState message="Failed to load alert channels." onRetry={() => void alerts.refetch()} />
@@ -243,8 +248,8 @@ export function AlertsPage() {
                   <div className="flex flex-wrap items-start justify-between gap-3">
                     <div className="min-w-0">
                       <div className="flex flex-wrap items-center gap-2">
-                        <h3 className="text-[13px] font-semibold text-ink">{channel.name}</h3>
-                        <Badge tone="brand">{channel.channelType}</Badge>
+                        <h3 className="text-sm font-semibold text-ink">{channel.name}</h3>
+                        <Badge tone="brand" className="capitalize">{channel.channelType}</Badge>
                         <Badge tone={channel.enabled ? 'success' : 'neutral'}>
                           {channel.enabled ? 'Enabled' : 'Disabled'}
                         </Badge>
@@ -266,7 +271,7 @@ export function AlertsPage() {
                           : channel.webhookUrl ?? 'No webhook URL'}
                       </p>
                       <p className="mt-0.5 text-xs text-ink-subtle">
-                        {channel.ruleCount} rule(s)
+                        {countLabel(channel.ruleCount, 'rule')}
                         {channel.lastTestedAt ? ` · last tested ${formatDateTime(channel.lastTestedAt)}` : ' · never tested'}
                         {channel.lastErrorCode ? ` · ${channel.lastErrorCode}` : ''}
                       </p>
@@ -294,15 +299,15 @@ export function AlertsPage() {
           )}
         </section>
 
-        <div className="space-y-4">
+        <div className="min-w-0 space-y-4">
           <section className="card">
             <header className="border-b border-line px-4 py-3">
               <h2>Delivery stats</h2>
-              <p className="mt-0.5 text-[13px] text-ink-muted">All recorded alert deliveries.</p>
+              <p className="mt-0.5 text-sm text-ink-muted">All recorded alert deliveries.</p>
             </header>
             <div className="flex flex-wrap gap-2 px-4 py-4">
               {Object.entries(alerts.data?.stats ?? {}).length === 0 ? (
-                <span className="text-[13px] text-ink-muted">Nothing delivered yet.</span>
+                <span className="text-sm text-ink-muted">Nothing delivered yet.</span>
               ) : (
                 Object.entries(alerts.data?.stats ?? {}).map(([status, count]) => (
                   <Badge
@@ -317,9 +322,20 @@ export function AlertsPage() {
           </section>
 
           <section className="card">
-            <header className="flex items-center justify-between border-b border-line px-4 py-3">
-              <h2>Rules</h2>
-              <Button size="sm" variant="ghost" onClick={() => setRuleOpen(true)} disabled={(alerts.data?.channels.length ?? 0) === 0}>
+            <header className="flex items-center justify-between gap-2 border-b border-line px-4 py-3">
+              <div>
+                <h2>Rules</h2>
+                {(alerts.data?.channels.length ?? 0) === 0 ? (
+                  <p className="mt-0.5 text-xs text-ink-subtle">Create a channel before adding rules.</p>
+                ) : null}
+              </div>
+              <Button
+                size="sm"
+                variant="ghost"
+                onClick={() => setRuleOpen(true)}
+                disabled={(alerts.data?.channels.length ?? 0) === 0}
+                title={(alerts.data?.channels.length ?? 0) === 0 ? 'Create an alert channel first' : undefined}
+              >
                 Add
               </Button>
             </header>
@@ -329,7 +345,7 @@ export function AlertsPage() {
                   <li key={rule.id} className="px-4 py-3">
                     <div className="flex items-start justify-between gap-2">
                       <div className="min-w-0">
-                        <p className="text-[13px] font-medium text-ink">
+                        <p className="text-sm font-medium text-ink">
                           {ALERT_EVENT_LABELS[rule.eventType]} → {rule.channelName}
                         </p>
                         <p className="text-xs text-ink-subtle">
@@ -351,7 +367,7 @@ export function AlertsPage() {
                 ))}
               </ul>
             ) : (
-              <p className="px-4 py-4 text-[13px] text-ink-muted">No rules yet. A channel without a rule receives nothing.</p>
+              <p className="px-4 py-4 text-sm text-ink-muted">No rules yet. A channel without a rule receives nothing.</p>
             )}
           </section>
         </div>
@@ -382,7 +398,7 @@ export function AlertsPage() {
         title="Delete alert channel"
         summary={
           deletingChannel
-            ? `"${deletingChannel.name}" and its ${deletingChannel.ruleCount} rule(s) will be removed. Past deliveries stay in the audit history.`
+            ? `"${deletingChannel.name}" and its ${countLabel(deletingChannel.ruleCount, 'rule')} will be removed. Past deliveries stay in the audit history.`
             : ''
         }
         confirmLabel="Delete channel"
@@ -415,6 +431,15 @@ function ChannelForm({
   onSubmit: (form: ChannelForm) => void;
 }) {
   const [form, setForm] = useState<ChannelForm>(EMPTY_CHANNEL);
+  const missing = !form.name.trim()
+    ? 'a name'
+    : form.channelType === 'email'
+      ? !form.recipients.trim()
+        ? 'at least one recipient'
+        : null
+      : !form.webhookUrl.trim()
+        ? 'a webhook URL'
+        : null;
   return (
     <Modal
       open
@@ -429,7 +454,7 @@ function ChannelForm({
           <Button
             variant="primary"
             loading={submitting}
-            disabled={!form.name.trim() || (form.channelType === 'email' ? !form.recipients.trim() : !form.webhookUrl.trim())}
+            disabled={missing !== null}
             onClick={() => onSubmit(form)}
           >
             Create channel
@@ -481,6 +506,7 @@ function ChannelForm({
             )}
           </Field>
         )}
+        {missing ? <p className="text-xs text-ink-subtle">Add {missing} to create this channel.</p> : null}
       </div>
     </Modal>
   );

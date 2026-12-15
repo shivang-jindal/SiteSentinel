@@ -8,15 +8,21 @@ import type {
   Paginated,
   UptimeReport,
 } from '@sitesentinel/shared';
-import { DOMAIN_CHECK_STATUS_LABELS, FAILURE_TYPE_LABELS, SSL_WARNING_DAYS } from '@sitesentinel/shared';
+import {
+  DOMAIN_CHECK_STATUS_LABELS,
+  FAILURE_TYPE_LABELS,
+  MONITOR_TYPE_LABELS,
+  SSL_WARNING_DAYS,
+} from '@sitesentinel/shared';
 
 import { useToast } from '../components/Toast';
-import { Badge, Button, ErrorState, PageHeader, Select, Spinner } from '../components/ui';
+import { Badge, Button, EmptyState, ErrorState, PageHeader, Select, Spinner, TableSkeleton } from '../components/ui';
 import { MonitorStatusBadge } from '../components/patterns';
 import { api, ApiError } from '../lib/api';
 import {
   certificateCountdown,
   certificateTone,
+  countLabel,
   formatDateTime,
   relativeTime,
 } from '../lib/format';
@@ -28,6 +34,7 @@ export function MonitorDetailPage() {
   const queryClient = useQueryClient();
   const toast = useToast();
   const [checkFilter, setCheckFilter] = useState<'all' | 'success' | 'failure'>('all');
+  const [checkPage, setCheckPage] = useState(1);
 
   const monitor = useQuery({
     queryKey: ['sitesentinel', activeOrganizationId, 'monitor', monitorId],
@@ -36,10 +43,10 @@ export function MonitorDetailPage() {
   });
 
   const checks = useQuery({
-    queryKey: ['sitesentinel', activeOrganizationId, 'monitor', monitorId, 'checks', checkFilter],
+    queryKey: ['sitesentinel', activeOrganizationId, 'monitor', monitorId, 'checks', checkFilter, checkPage],
     queryFn: () =>
       api.get<Paginated<MonitorCheck>>(
-        `/${activeOrganizationId}/monitors/${monitorId}/checks?pageSize=10&result=${checkFilter}`,
+        `/${activeOrganizationId}/monitors/${monitorId}/checks?page=${checkPage}&pageSize=10&result=${checkFilter}`,
       ),
     enabled: Boolean(activeOrganizationId && monitorId),
   });
@@ -92,7 +99,7 @@ export function MonitorDetailPage() {
       <PageHeader
         title={data?.name ?? 'Monitor'}
         breadcrumb={<Link to={`/${activeOrganizationId}/monitors`}>Monitors</Link>}
-        description={data ? `${data.monitorType.replace('_', ' ')} · ${data.target}` : 'Loading monitor…'}
+        description={data ? `${MONITOR_TYPE_LABELS[data.monitorType]} · ${data.target}` : 'Loading monitor…'}
         actions={
           data ? (
             <>
@@ -112,12 +119,12 @@ export function MonitorDetailPage() {
       />
 
       {!data ? (
-        <div className="card flex items-center gap-2 p-5 text-[13px] text-ink-muted">
+        <div className="card flex items-center gap-2 p-5 text-sm text-ink-muted">
           <Spinner /> Loading monitor…
         </div>
       ) : (
         <div className="grid gap-4 lg:grid-cols-3">
-          <div className="space-y-4 lg:col-span-2">
+          <div className="min-w-0 space-y-4 lg:col-span-2">
             <section className="card">
               <header className="flex flex-wrap items-center justify-between gap-2 border-b border-line px-4 py-3">
                 <h2>Current state</h2>
@@ -126,7 +133,7 @@ export function MonitorDetailPage() {
                   <Badge tone={data.enabled ? 'success' : 'neutral'}>{data.enabled ? 'Enabled' : 'Paused'}</Badge>
                 </div>
               </header>
-              <dl className="grid gap-4 px-4 py-4 text-[13px] sm:grid-cols-3">
+              <dl className="grid gap-4 px-4 py-4 text-sm sm:grid-cols-3">
                 <div>
                   <dt className="text-ink-muted">Uptime (24h)</dt>
                   <dd className="tabular mt-1 text-lg font-semibold text-ink">
@@ -170,7 +177,7 @@ export function MonitorDetailPage() {
               {data.tags.length ? (
                 <div className="flex flex-wrap gap-2 border-t border-line px-4 py-3">
                   {data.tags.map((tag) => (
-                    <span key={tag} className="rounded bg-surface-sunken px-2 py-1 text-[12px] text-ink-muted">
+                    <span key={tag} className="rounded bg-surface-sunken px-2 py-1 text-xs text-ink-muted">
                       {tag}
                     </span>
                   ))}
@@ -182,7 +189,7 @@ export function MonitorDetailPage() {
               <header className="flex flex-wrap items-center justify-between gap-2 border-b border-line px-4 py-3">
                 <div>
                   <h2>Uptime trend</h2>
-                  <p className="mt-0.5 text-[13px] text-ink-muted">
+                  <p className="mt-0.5 text-sm text-ink-muted">
                     48 buckets. Bar height is the bucket uptime; a missing probe is empty, never 100%.
                   </p>
                 </div>
@@ -195,9 +202,9 @@ export function MonitorDetailPage() {
               </header>
               <div className="px-4 py-4">
                 {uptime.isLoading ? (
-                  <p className="text-[13px] text-ink-muted">Loading trend…</p>
+                  <p className="text-sm text-ink-muted">Loading trend…</p>
                 ) : uptime.isError ? (
-                  <p className="text-[13px] text-danger">Failed to load the uptime trend.</p>
+                  <p className="text-sm text-danger">Failed to load the uptime trend.</p>
                 ) : (
                   <>
                     <div className="flex h-20 items-end gap-0.5" role="img" aria-label="Uptime per time bucket">
@@ -252,7 +259,10 @@ export function MonitorDetailPage() {
                   aria-label="Filter checks by result"
                   className="max-w-[12rem]"
                   value={checkFilter}
-                  onChange={(event) => setCheckFilter(event.target.value as 'all' | 'success' | 'failure')}
+                  onChange={(event) => {
+                    setCheckFilter(event.target.value as 'all' | 'success' | 'failure');
+                    setCheckPage(1);
+                  }}
                 >
                   <option value="all">All results</option>
                   <option value="success">Successful</option>
@@ -260,54 +270,79 @@ export function MonitorDetailPage() {
                 </Select>
               </header>
               {checks.isLoading ? (
-                <p className="px-4 py-4 text-[13px] text-ink-muted">Loading checks…</p>
-              ) : checks.data?.items.length === 0 ? (
-                <p className="px-4 py-6 text-[13px] text-ink-muted">
-                  No checks recorded yet. The worker records one row per probe.
-                </p>
-              ) : (
-                <div className="overflow-x-auto">
-                  <table className="w-full text-left text-[13px]">
-                    <thead>
-                      <tr className="border-b border-line text-xs uppercase text-ink-muted">
-                        <th className="px-4 py-2 font-semibold">When</th>
-                        <th className="px-2 py-2 font-semibold">Result</th>
-                        <th className="px-2 py-2 font-semibold">Status</th>
-                        <th className="px-2 py-2 font-semibold">Latency</th>
-                        <th className="px-2 py-2 font-semibold">Detail</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {checks.data?.items.map((check) => (
-                        <tr key={check.id} className="border-b border-line last:border-0">
-                          <td className="tabular whitespace-nowrap px-4 py-2 text-ink-muted">
-                            {formatDateTime(check.checkedAt)}
-                          </td>
-                          <td className="px-2 py-2">
-                            <Badge tone={check.result === 'success' ? 'success' : 'danger'}>{check.result}</Badge>
-                          </td>
-                          <td className="tabular px-2 py-2 text-ink-muted">{check.statusCode ?? '—'}</td>
-                          <td className="tabular px-2 py-2 text-ink-muted">
-                            {check.latencyMs === null ? '—' : `${check.latencyMs} ms`}
-                          </td>
-                          <td className="max-w-[22rem] px-2 py-2 text-ink-muted">
-                            {check.failureType ? (
-                              <span className="font-medium text-danger">
-                                {FAILURE_TYPE_LABELS[check.failureType] ?? check.failureType}
-                              </span>
-                            ) : null}
-                            {check.safeMessage ? <span className="block truncate text-xs">{check.safeMessage}</span> : null}
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
+                <TableSkeleton rows={4} columns={4} />
+              ) : checks.isError ? (
+                <div className="p-4">
+                  <ErrorState message="Check history could not be loaded." onRetry={() => void checks.refetch()} />
                 </div>
+              ) : checks.data?.items.length === 0 ? (
+                <EmptyState
+                  title="No checks yet"
+                  description="The worker records one row per probe. Results appear here after the first run."
+                />
+              ) : (
+                <>
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-left text-sm">
+                      <thead>
+                        <tr className="border-b border-line text-xs uppercase text-ink-muted">
+                          <th className="px-4 py-2 font-semibold">When</th>
+                          <th className="px-2 py-2 font-semibold">Result</th>
+                          <th className="px-2 py-2 font-semibold">Status</th>
+                          <th className="px-2 py-2 font-semibold">Latency</th>
+                          <th className="px-2 py-2 font-semibold">Detail</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {checks.data?.items.map((check) => (
+                          <tr key={check.id} className="border-b border-line last:border-0">
+                            <td className="tabular whitespace-nowrap px-4 py-2 text-ink-muted">
+                              {formatDateTime(check.checkedAt)}
+                            </td>
+                            <td className="px-2 py-2">
+                              <Badge tone={check.result === 'success' ? 'success' : 'danger'}>{check.result}</Badge>
+                            </td>
+                            <td className="tabular px-2 py-2 text-ink-muted">{check.statusCode ?? '—'}</td>
+                            <td className="tabular px-2 py-2 text-ink-muted">
+                              {check.latencyMs === null ? '—' : `${check.latencyMs} ms`}
+                            </td>
+                            <td className="max-w-[22rem] px-2 py-2 text-ink-muted">
+                              {check.failureType ? (
+                                <span className="font-medium text-danger">
+                                  {FAILURE_TYPE_LABELS[check.failureType] ?? check.failureType}
+                                </span>
+                              ) : null}
+                              {check.safeMessage ? <span className="block truncate text-xs">{check.safeMessage}</span> : null}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                  <footer className="flex flex-wrap items-center justify-between gap-2 border-t border-line px-4 py-3 text-sm text-ink-muted">
+                    <span>
+                      Page {checks.data?.page} of {checks.data?.totalPages} · {countLabel(checks.data?.total ?? 0, 'check')}
+                    </span>
+                    <span className="flex gap-2">
+                      <Button size="sm" variant="ghost" disabled={checkPage <= 1} onClick={() => setCheckPage((value) => value - 1)}>
+                        Previous
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        disabled={checkPage >= (checks.data?.totalPages ?? 1)}
+                        onClick={() => setCheckPage((value) => value + 1)}
+                      >
+                        Next
+                      </Button>
+                    </span>
+                  </footer>
+                </>
               )}
             </section>
           </div>
 
-          <div className="space-y-4">
+          <div className="min-w-0 space-y-4">
             <section className="card">
               <header className="flex items-center justify-between border-b border-line px-4 py-3">
                 <h2>Certificate</h2>
@@ -316,7 +351,7 @@ export function MonitorDetailPage() {
               <div className="px-4 py-4">
                 {!ssl || !ssl.available ? (
                   <>
-                    <p className="text-[13px] text-ink-muted">
+                    <p className="text-sm text-ink-muted">
                       {ssl?.safeMessage ??
                         'No certificate information has been recorded yet. SiteSentinel never estimates an expiry date.'}
                     </p>
@@ -332,32 +367,27 @@ export function MonitorDetailPage() {
                           ? 'text-2xl font-semibold text-danger'
                           : sslTone === 'warning'
                             ? 'text-2xl font-semibold text-warning'
-                            : 'text-2xl font-semibold text-success'
+                            : sslTone === 'success'
+                              ? 'text-2xl font-semibold text-success'
+                              : 'text-2xl font-semibold text-ink-muted'
                       }
                     >
                       {certificateCountdown(ssl.daysRemaining)}
                     </p>
-                    <p className="mt-1 text-[13px] text-ink-muted">Expires {formatDateTime(ssl.expiresAt)}</p>
+                    <p className="mt-1 text-sm text-ink-muted">Expires {formatDateTime(ssl.expiresAt)}</p>
 
                     <div className="mt-3 flex flex-wrap gap-1.5" aria-label="Warning lead times">
                       {SSL_WARNING_DAYS.map((level) => {
                         const crossed = ssl.daysRemaining !== null && ssl.daysRemaining <= level;
                         return (
-                          <span
-                            key={level}
-                            className={
-                              crossed
-                                ? 'rounded-full border border-danger/40 bg-danger-soft px-2 py-0.5 text-[11px] font-semibold text-danger'
-                                : 'rounded-full border border-line px-2 py-0.5 text-[11px] text-ink-subtle'
-                            }
-                          >
+                          <Badge key={level} tone={crossed ? 'danger' : 'neutral'}>
                             {level}d
-                          </span>
+                          </Badge>
                         );
                       })}
                     </div>
 
-                    <dl className="mt-4 space-y-2 text-[13px]">
+                    <dl className="mt-4 space-y-2 text-sm">
                       <div className="flex justify-between gap-2">
                         <dt className="text-ink-muted">Host</dt>
                         <dd className="truncate text-ink">{ssl.host}</dd>
@@ -398,7 +428,7 @@ export function MonitorDetailPage() {
                 <h2>Domain expiry</h2>
                 <Badge tone="neutral">{data.domainCheck ? DOMAIN_CHECK_STATUS_LABELS[data.domainCheck.status] : 'Not applicable'}</Badge>
               </header>
-              <div className="px-4 py-4 text-[13px]">
+              <div className="px-4 py-4 text-sm">
                 {data.domainCheck ? (
                   <>
                     <p className="text-ink">{data.domainCheck.host}</p>
@@ -421,7 +451,7 @@ export function MonitorDetailPage() {
               <header className="border-b border-line px-4 py-3">
                 <h2>Configuration</h2>
               </header>
-              <dl className="space-y-2 px-4 py-4 text-[13px]">
+              <dl className="space-y-2 px-4 py-4 text-sm">
                 <div className="flex justify-between gap-2">
                   <dt className="text-ink-muted">Expected codes</dt>
                   <dd className="tabular text-ink">{data.expectedStatusCodes.join(', ') || '—'}</dd>
@@ -450,7 +480,7 @@ export function MonitorDetailPage() {
                 <header className="border-b border-line px-4 py-3">
                   <h2>Last probe</h2>
                 </header>
-                <dl className="space-y-2 px-4 py-4 text-[13px]">
+                <dl className="space-y-2 px-4 py-4 text-sm">
                   <div className="flex justify-between gap-2">
                     <dt className="text-ink-muted">Result</dt>
                     <dd>

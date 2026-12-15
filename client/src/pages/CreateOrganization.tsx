@@ -72,7 +72,7 @@ export function CreateOrganizationPage() {
       <Card className="w-full max-w-lg">
         <div className="px-5 py-5">
           <h1 className="text-lg">Set up your business workspace</h1>
-          <p className="mt-1 text-[13px] text-ink-muted">
+          <p className="mt-1 text-sm text-ink-muted">
             Country and timezone are used for scheduling checks and reports.
             You can change them later in Settings.
           </p>
@@ -86,16 +86,14 @@ export function CreateOrganizationPage() {
             }}
             noValidate
           >
-            <p
-              role="alert"
-              className={
-                mutation.error instanceof ApiError
-                  ? 'rounded-lg border border-danger/30 bg-danger-soft px-3 py-2 text-[13px] text-[color:var(--color-danger)]'
-                  : 'hidden'
-              }
-            >
-              {mutation.error instanceof ApiError ? mutation.error.message : ''}
-            </p>
+            {mutation.error instanceof ApiError ? (
+              <p
+                role="alert"
+                className="rounded-lg border border-danger/30 bg-danger-soft px-3 py-2 text-sm text-[color:var(--color-danger)]"
+              >
+                {mutation.error.message}
+              </p>
+            ) : null}
 
             <Field label="Business name" required error={errors.name?.[0]}>
               {({ id, describedBy, invalid }) => (

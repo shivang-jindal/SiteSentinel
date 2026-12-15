@@ -14,6 +14,7 @@ import {
   Input,
   PageHeader,
   Select,
+  Skeleton,
 } from '../components/ui';
 import { api, ApiError } from '../lib/api';
 import { formatDateTime } from '../lib/format';
@@ -227,11 +228,17 @@ export function SettingsPage() {
         description="Organization profile, probe defaults, quotas and team access."
       />
 
+      {!canManageSettings ? (
+        <p className="mb-4 rounded-lg border border-line bg-surface-raised px-4 py-3 text-sm text-ink-muted">
+          Your role can view these settings but not change them. Ask an owner or admin for changes.
+        </p>
+      ) : null}
+
       <div className="grid gap-4 lg:grid-cols-2">
         <section className="card">
           <header className="border-b border-line px-4 py-3">
             <h2>Organization profile</h2>
-            <p className="mt-0.5 text-[13px] text-ink-muted">
+            <p className="mt-0.5 text-sm text-ink-muted">
               Slug <code className="rounded bg-surface-sunken px-1">{data?.organization.slug ?? '…'}</code> is permanent.
             </p>
           </header>
@@ -299,7 +306,7 @@ export function SettingsPage() {
         <section className="card">
           <header className="border-b border-line px-4 py-3">
             <h2>Monitoring defaults</h2>
-            <p className="mt-0.5 text-[13px] text-ink-muted">
+            <p className="mt-0.5 text-sm text-ink-muted">
               Applied to new monitors; per-monitor values can still override thresholds.
             </p>
           </header>
@@ -365,46 +372,65 @@ export function SettingsPage() {
         <section className="card lg:col-span-2">
           <header className="border-b border-line px-4 py-3">
             <h2>Team</h2>
-            <p className="mt-0.5 text-[13px] text-ink-muted">
+            <p className="mt-0.5 text-sm text-ink-muted">
               Roles decide who can manage monitors, alerts and settings.
             </p>
           </header>
           <ul className="divide-y divide-line">
-            {members.data?.members.map((member) => (
-              <li key={member.id} className="flex flex-wrap items-center justify-between gap-2 px-4 py-3">
-                <div className="min-w-0">
-                  <p className="truncate text-[13px] font-medium text-ink">{member.displayName}</p>
-                  <p className="truncate text-xs text-ink-subtle">
-                    {member.email} · joined {formatDateTime(member.createdAt)}
-                  </p>
-                </div>
-                <div className="flex items-center gap-2">
-                  {canManageMembers && member.role !== 'owner' ? (
-                    <Select
-                      aria-label={`Role for ${member.email}`}
-                      className="max-w-[9rem]"
-                      value={member.role}
-                      onChange={(event) =>
-                        changeRole.mutate({ memberId: member.id, role: event.target.value as Role })
-                      }
-                    >
-                      {ROLES.filter((role) => role !== 'owner').map((role) => (
-                        <option key={role} value={role}>
-                          {ROLE_LABELS[role]}
-                        </option>
-                      ))}
-                    </Select>
-                  ) : (
-                    <Badge tone={member.role === 'owner' ? 'brand' : 'neutral'}>{ROLE_LABELS[member.role]}</Badge>
-                  )}
-                  {canManageMembers && member.role !== 'owner' ? (
-                    <Button size="sm" variant="ghost" className="text-danger" onClick={() => setRemoving(member)}>
-                      Remove
-                    </Button>
-                  ) : null}
+            {members.isLoading ? (
+              <li className="px-4 py-3">
+                <div className="space-y-2">
+                  <span role="status" className="sr-only">
+                    Loading team members…
+                  </span>
+                  <Skeleton className="h-4 w-1/3" />
+                  <Skeleton className="h-3 w-1/2" />
                 </div>
               </li>
-            ))}
+            ) : members.isError ? (
+              <li className="px-4 py-3">
+                <ErrorState message="Team members could not be loaded." onRetry={() => void members.refetch()} />
+              </li>
+            ) : members.data?.members.length === 0 ? (
+              <li className="px-4 py-3 text-sm text-ink-muted">No members yet.</li>
+            ) : (
+              members.data?.members.map((member) => (
+                <li key={member.id} className="flex flex-wrap items-center justify-between gap-2 px-4 py-3">
+                  <div className="min-w-0">
+                    <p className="truncate text-sm font-medium text-ink">{member.displayName}</p>
+                    <p className="truncate text-xs text-ink-subtle">
+                      {member.email} · joined {formatDateTime(member.createdAt)}
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    {canManageMembers && member.role !== 'owner' ? (
+                      <Select
+                        aria-label={`Role for ${member.email}`}
+                        className="max-w-[9rem]"
+                        value={member.role}
+                        disabled={changeRole.isPending}
+                        onChange={(event) =>
+                          changeRole.mutate({ memberId: member.id, role: event.target.value as Role })
+                        }
+                      >
+                        {ROLES.filter((role) => role !== 'owner').map((role) => (
+                          <option key={role} value={role}>
+                            {ROLE_LABELS[role]}
+                          </option>
+                        ))}
+                      </Select>
+                    ) : (
+                      <Badge tone={member.role === 'owner' ? 'brand' : 'neutral'}>{ROLE_LABELS[member.role]}</Badge>
+                    )}
+                    {canManageMembers && member.role !== 'owner' ? (
+                      <Button size="sm" variant="ghost" className="text-danger" onClick={() => setRemoving(member)}>
+                        Remove
+                      </Button>
+                    ) : null}
+                  </div>
+                </li>
+              ))
+            )}
           </ul>
           {canManageMembers ? (
             <div className="border-t border-line px-4 py-4">
@@ -439,13 +465,17 @@ export function SettingsPage() {
                   variant="secondary"
                   loading={inviteMember.isPending}
                   disabled={!invite.email.trim()}
+                  title={!invite.email.trim() ? 'Enter an email address first' : undefined}
                   onClick={() => inviteMember.mutate()}
                 >
                   Create invite
                 </Button>
               </div>
+              {!invite.email.trim() ? (
+                <p className="mt-2 text-xs text-ink-subtle">Enter an email address to create an invitation.</p>
+              ) : null}
               {acceptUrl ? (
-                <div className="mt-3 rounded-lg border border-warning/30 bg-warning-soft px-3 py-2 text-[13px] text-ink">
+                <div className="mt-3 rounded-lg border border-warning/30 bg-warning-soft px-3 py-2 text-sm text-ink">
                   <p className="font-medium">Invitation link - shown once</p>
                   <code className="mt-1 block break-all rounded bg-surface-sunken px-2 py-1 text-xs">{acceptUrl}</code>
                   <div className="mt-2 flex gap-2">
@@ -473,7 +503,7 @@ export function SettingsPage() {
           <header className="border-b border-line px-4 py-3">
             <h2>Probe and email</h2>
           </header>
-          <dl className="grid gap-3 px-4 py-4 text-[13px] sm:grid-cols-2">
+          <dl className="grid gap-3 px-4 py-4 text-sm sm:grid-cols-2">
             <div>
               <dt className="text-ink-muted">Probe</dt>
               <dd className="mt-1 text-ink">{data?.probe.detail ?? '…'}</dd>

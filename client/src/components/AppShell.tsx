@@ -52,6 +52,15 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     setMobileNavOpen(false);
   }, [location.pathname]);
 
+  useEffect(() => {
+    if (!mobileNavOpen) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setMobileNavOpen(false);
+    };
+    document.addEventListener('keydown', onKeyDown);
+    return () => document.removeEventListener('keydown', onKeyDown);
+  }, [mobileNavOpen]);
+
   const base = `/${activeOrganizationId}`;
 
   const navigation = (
@@ -63,8 +72,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           end={false}
           className={({ isActive }) =>
             classNames(
-              'flex items-center gap-3 rounded-md px-3 py-2.5 text-[13px] font-medium no-underline transition-colors',
-              isActive ? 'bg-brand-500/15 text-brand-400 shadow-[inset_3px_0_0_var(--color-brand-500)]' : 'text-ink-muted hover:bg-white/5 hover:text-ink',
+              'flex items-center gap-3 rounded-md px-3 py-2.5 text-sm font-medium no-underline transition-colors',
+              isActive
+                ? 'bg-brand-500/10 text-brand-400'
+                : 'text-ink-muted hover:bg-surface-sunken hover:text-ink',
             )
           }
         >
@@ -86,12 +97,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         <Brand organizationName={activeOrganization?.organizationName ?? 'SiteSentinel'} />
         {navigation}
         <footer className="border-t border-line p-4 text-xs text-ink-subtle">
-          Availability, certificate and domain signals. Status is only as fresh as the last probe.
+          Availability, certificate and domain signals from the last real probe.
         </footer>
       </aside>
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="sticky top-0 z-30 flex items-center gap-3 border-b border-line bg-surface/90 px-5 py-3 backdrop-blur">
+        <header className="sticky top-0 z-30 flex items-center gap-3 border-b border-line bg-surface px-5 py-3">
           <Button
             variant="ghost"
             size="sm"
@@ -144,8 +155,8 @@ function Brand({ organizationName }: { organizationName: string }) {
         <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" aria-hidden="true"><path d="M12 3 19 6v5c0 4.5-2.8 7.7-7 9-4.2-1.3-7-4.5-7-9V6z" stroke="currentColor" strokeWidth="1.8" /><path d="m8.5 12 2.2 2.2 4.8-5" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /></svg>
       </span>
       <span className="min-w-0">
-        <span className="block truncate text-sm font-bold tracking-wide text-ink">SITESENTINEL</span>
-        <span className="block truncate text-xs text-ink-subtle">{organizationName} / LIVE</span>
+        <span className="block truncate text-sm font-bold tracking-wide text-ink">SiteSentinel</span>
+        <span className="block truncate text-xs text-ink-subtle">{organizationName}</span>
       </span>
     </div>
   );
@@ -186,12 +197,12 @@ function OrganizationSwitcher({
     <div ref={containerRef} className="relative">
       <button
         type="button"
-        className="flex items-center gap-2 rounded-lg border border-line-strong bg-white px-3 py-1.5 text-[13px] font-medium text-ink hover:bg-surface-sunken"
+        className="flex items-center gap-2 rounded-lg border border-line-strong bg-surface-raised px-3 py-1.5 text-sm font-medium text-ink hover:bg-surface-sunken"
         aria-haspopup="listbox"
         aria-expanded={open}
         onClick={() => setOpen((value) => !value)}
       >
-        <span className="max-w-[10rem] truncate">{active?.organizationName ?? 'Select organization'}</span>
+        <span className="max-w-[7rem] truncate sm:max-w-[10rem]">{active?.organizationName ?? 'Select organization'}</span>
         <svg className="h-3 w-3 text-ink-subtle" viewBox="0 0 20 20" fill="none" aria-hidden="true">
           <path d="m5 8 5 5 5-5" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
         </svg>
@@ -205,9 +216,9 @@ function OrganizationSwitcher({
                 role="option"
                 aria-selected={membership.organizationId === activeId}
                 className={classNames(
-                  'flex w-full items-center justify-between rounded-md px-3 py-2 text-left text-[13px]',
+                  'flex w-full items-center justify-between rounded-md px-3 py-2 text-left text-sm',
                   membership.organizationId === activeId
-                    ? 'bg-brand-50 text-brand-700'
+                    ? 'bg-brand-500/10 text-brand-400'
                     : 'text-ink hover:bg-surface-sunken',
                 )}
                 onClick={() => {
@@ -263,9 +274,9 @@ function ProfileMenu({
         aria-haspopup="menu"
         aria-expanded={open}
         onClick={() => setOpen((value) => !value)}
-        className="flex items-center gap-2 rounded-lg px-2 py-1.5 text-[13px] text-ink hover:bg-surface-sunken"
+        className="flex items-center gap-2 rounded-lg px-2 py-1.5 text-sm text-ink hover:bg-surface-sunken"
       >
-        <span className="flex h-6 w-6 items-center justify-center rounded-full bg-brand-100 text-[11px] font-semibold text-brand-700">
+        <span className="flex h-6 w-6 items-center justify-center rounded-full bg-brand-500/15 text-xs font-semibold text-brand-400">
           {(name || email || '?').slice(0, 1).toUpperCase()}
         </span>
         <span className="hidden max-w-[10rem] truncate sm:block">{name || email}</span>
@@ -273,18 +284,18 @@ function ProfileMenu({
       {open ? (
         <div role="menu" className="card absolute right-0 top-full z-40 mt-1 w-56 p-1 shadow-[var(--shadow-pop)]">
           <div className="px-3 py-2">
-            <p className="truncate text-[13px] font-medium text-ink">{name}</p>
+            <p className="truncate text-sm font-medium text-ink">{name}</p>
             <p className="truncate text-xs text-ink-subtle">{email}</p>
           </div>
           <div className="my-1 h-px bg-line" />
-          <Link role="menuitem" to={settingsHref} className="block rounded-md px-3 py-2 text-[13px] text-ink no-underline hover:bg-surface-sunken">
+          <Link role="menuitem" to={settingsHref} className="block rounded-md px-3 py-2 text-sm text-ink no-underline hover:bg-surface-sunken">
             Profile settings
           </Link>
           <button
             role="menuitem"
             type="button"
             onClick={onSignOut}
-            className="block w-full rounded-md px-3 py-2 text-left text-[13px] text-ink hover:bg-surface-sunken"
+            className="block w-full rounded-md px-3 py-2 text-left text-sm text-ink hover:bg-surface-sunken"
           >
             Sign out
           </button>

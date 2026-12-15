@@ -13,14 +13,14 @@ type Variant = 'primary' | 'secondary' | 'ghost' | 'danger';
 type Size = 'sm' | 'md';
 
 const VARIANTS: Record<Variant, string> = {
-  primary: 'bg-brand-600 text-white hover:bg-brand-700 disabled:bg-brand-300',
-  secondary: 'bg-white text-ink border border-line-strong hover:bg-surface-sunken',
+  primary: 'bg-brand-600 text-[color:var(--color-on-brand)] hover:bg-brand-700',
+  secondary: 'bg-surface-raised text-ink border border-line-strong hover:bg-surface-sunken',
   ghost: 'bg-transparent text-ink-muted hover:bg-surface-sunken hover:text-ink',
-  danger: 'bg-danger text-white hover:opacity-90 disabled:opacity-50',
+  danger: 'bg-danger text-[color:var(--color-on-danger)] hover:opacity-90',
 };
 
 const SIZES: Record<Size, string> = {
-  sm: 'h-8 px-3 text-[13px]',
+  sm: 'h-8 px-3 text-xs',
   md: 'h-10 px-4 text-sm',
 };
 
@@ -91,7 +91,7 @@ export function Field({ label, hint, error, required, children, className }: Fie
 
   return (
     <div className={classNames('flex flex-col gap-1.5', className)}>
-      <label htmlFor={id} className="text-[13px] font-medium text-ink">
+      <label htmlFor={id} className="text-sm font-medium text-ink">
         {label}
         {required ? (
           <span className="ml-1 text-danger" aria-hidden="true">
@@ -117,7 +117,7 @@ export function Field({ label, hint, error, required, children, className }: Fie
 }
 
 const controlClass =
-  'w-full rounded-lg border bg-white px-3 py-2 text-sm text-ink placeholder:text-ink-subtle ' +
+  'w-full rounded-lg border bg-surface-raised px-3 py-2 text-sm text-ink placeholder:text-ink-subtle ' +
   'disabled:cursor-not-allowed disabled:bg-surface-sunken disabled:text-ink-subtle';
 
 export const Input = forwardRef<HTMLInputElement, InputHTMLAttributes<HTMLInputElement> & { invalid?: boolean }>(
@@ -174,12 +174,12 @@ export function Checkbox({
       <input
         id={id}
         type="checkbox"
-        className="mt-0.5 h-4 w-4 rounded border-line-strong text-brand-600 focus-visible:ring-2"
+        className="mt-0.5 h-4 w-4 rounded border-line-strong accent-brand-600"
         aria-describedby={hint ? hintId : undefined}
         {...rest}
       />
       <div className="flex flex-col gap-0.5">
-        <label htmlFor={id} className="text-[13px] text-ink">
+        <label htmlFor={id} className="text-sm text-ink">
           {label}
         </label>
         {hint ? (
@@ -217,7 +217,7 @@ export function Card({
         <header className="flex flex-wrap items-start justify-between gap-3 border-b border-line px-4 py-3">
           <div className="min-w-0">
             {title ? <h2 className="truncate">{title}</h2> : null}
-            {description ? <p className="mt-0.5 text-[13px] text-ink-muted">{description}</p> : null}
+            {description ? <p className="mt-0.5 text-sm text-ink-muted">{description}</p> : null}
           </div>
           {actions ? <div className="flex shrink-0 items-center gap-2">{actions}</div> : null}
         </header>
@@ -242,8 +242,8 @@ export function PageHeader({
     <div className="mb-5 flex flex-wrap items-start justify-between gap-3">
       <div className="min-w-0">
         {breadcrumb ? <div className="mb-1 text-xs text-ink-subtle">{breadcrumb}</div> : null}
-        <h1>{title}</h1>
-        {description ? <p className="mt-1 max-w-2xl text-[13px] text-ink-muted">{description}</p> : null}
+        <h1 className="break-words">{title}</h1>
+        {description ? <p className="mt-1 max-w-2xl break-words text-sm text-ink-muted">{description}</p> : null}
       </div>
       {actions ? <div className="flex flex-wrap items-center gap-2">{actions}</div> : null}
     </div>
@@ -258,7 +258,7 @@ export type BadgeTone = 'neutral' | 'brand' | 'success' | 'warning' | 'danger' |
 
 const BADGE_TONES: Record<BadgeTone, string> = {
   neutral: 'bg-surface-sunken text-ink-muted border-line-strong',
-  brand: 'bg-brand-50 text-brand-700 border-brand-200',
+  brand: 'bg-brand-500/10 text-brand-400 border-brand-500/30',
   success: 'bg-success-soft text-[color:var(--color-success)] border-transparent',
   warning: 'bg-warning-soft text-[color:var(--color-warning)] border-transparent',
   danger: 'bg-danger-soft text-[color:var(--color-danger)] border-transparent',
@@ -315,7 +315,7 @@ export function EmptyState({
       </div>
       <div className="max-w-md space-y-1">
         <h3>{title}</h3>
-        <p className="text-[13px] text-ink-muted">{description}</p>
+        <p className="text-sm text-ink-muted">{description}</p>
       </div>
       {action}
     </div>
@@ -339,7 +339,7 @@ export function ErrorState({
       <WarningIcon className="h-5 w-5 text-[color:var(--color-danger)]" />
       <div className="max-w-md space-y-1">
         <h3>{title}</h3>
-        <p className="text-[13px] text-ink-muted">{message}</p>
+        <p className="text-sm text-ink-muted">{message}</p>
       </div>
       {onRetry ? (
         <Button variant="secondary" size="sm" onClick={onRetry}>
@@ -356,9 +356,10 @@ export function Skeleton({ className }: { className?: string }) {
 
 export function TableSkeleton({ rows = 5, columns = 5 }: { rows?: number; columns?: number }) {
   return (
-    <div className="space-y-2 p-4" aria-hidden="true">
+    <div role="status" className="space-y-2 p-4">
+      <span className="sr-only">Loading…</span>
       {Array.from({ length: rows }, (_, rowIndex) => (
-        <div key={rowIndex} className="flex gap-3">
+        <div key={rowIndex} className="flex gap-3" aria-hidden="true">
           {Array.from({ length: columns }, (_, columnIndex) => (
             <Skeleton key={columnIndex} className={columnIndex === 0 ? 'h-4 w-1/4' : 'h-4 flex-1'} />
           ))}

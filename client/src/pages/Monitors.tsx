@@ -6,10 +6,10 @@ import type { MonitorState, MonitorSummary, MonitorType, Paginated } from '@site
 import { MONITOR_STATES, MONITOR_STATE_LABELS, MONITOR_TYPES, MONITOR_TYPE_LABELS } from '@sitesentinel/shared';
 
 import { useToast } from '../components/Toast';
-import { Badge, Button, EmptyState, Input, PageHeader, Select } from '../components/ui';
+import { Badge, Button, EmptyState, ErrorState, Input, PageHeader, Select, TableSkeleton } from '../components/ui';
 import { MonitorStatusBadge } from '../components/patterns';
 import { api, ApiError } from '../lib/api';
-import { formatDateTime, relativeTime } from '../lib/format';
+import { countLabel, formatDateTime, relativeTime } from '../lib/format';
 import { usePermission, useSession } from '../lib/session';
 
 export function MonitorsPage() {
@@ -51,6 +51,14 @@ export function MonitorsPage() {
     onError: (error) => toast.error(error instanceof ApiError ? error.message : 'Could not change the monitor.'),
   });
 
+  const filtersActive = search.trim().length > 0 || state !== 'all' || type !== 'all';
+  const clearFilters = () => {
+    setSearch('');
+    setState('all');
+    setType('all');
+    setPage(1);
+  };
+
   return (
     <>
       <PageHeader
@@ -66,7 +74,7 @@ export function MonitorsPage() {
       <div className="card mb-4">
         <div className="grid gap-3 p-4 sm:grid-cols-3">
           <label className="flex flex-col gap-1.5">
-            <span className="text-[13px] font-medium text-ink">Search</span>
+            <span className="text-sm font-medium text-ink">Search</span>
             <Input
               placeholder="Name or target…"
               value={search}
@@ -77,7 +85,7 @@ export function MonitorsPage() {
             />
           </label>
           <label className="flex flex-col gap-1.5">
-            <span className="text-[13px] font-medium text-ink">State</span>
+            <span className="text-sm font-medium text-ink">State</span>
             <Select
               value={state}
               onChange={(event) => {
@@ -94,7 +102,7 @@ export function MonitorsPage() {
             </Select>
           </label>
           <label className="flex flex-col gap-1.5">
-            <span className="text-[13px] font-medium text-ink">Type</span>
+            <span className="text-sm font-medium text-ink">Type</span>
             <Select
               value={type}
               onChange={(event) => {
@@ -111,27 +119,47 @@ export function MonitorsPage() {
             </Select>
           </label>
         </div>
+        {filtersActive ? (
+          <div className="flex items-center justify-between gap-2 border-t border-line px-4 py-2">
+            <span className="text-xs text-ink-subtle">Filters are narrowing the list.</span>
+            <Button size="sm" variant="ghost" onClick={clearFilters}>
+              Clear filters
+            </Button>
+          </div>
+        ) : null}
       </div>
 
       <div className="card">
         {monitors.isLoading ? (
-          <div className="p-4 text-center text-[13px] text-ink-muted">Loading monitors…</div>
+          <TableSkeleton rows={5} columns={5} />
         ) : monitors.isError ? (
-          <div className="p-4 text-[13px] text-danger">Failed to load monitors.</div>
+          <div className="p-4">
+            <ErrorState message="Monitors could not be loaded." onRetry={() => void monitors.refetch()} />
+          </div>
         ) : monitors.data?.items.length === 0 ? (
           <EmptyState
-            title="No monitors match"
-            description="Change the filters, or add your first monitor to start monitoring."
+            title={filtersActive ? 'No monitors match' : 'No monitors yet'}
+            description={
+              filtersActive
+                ? 'Change or clear the filters to see more monitors.'
+                : 'Add your first monitor to start watching a site, endpoint or certificate.'
+            }
             action={
-              <Link to={`/${activeOrganizationId}/monitors/new`} className="btn btn-primary">
-                Add monitor
-              </Link>
+              filtersActive ? (
+                <Button variant="secondary" onClick={clearFilters}>
+                  Clear filters
+                </Button>
+              ) : (
+                <Link to={`/${activeOrganizationId}/monitors/new`} className="btn btn-primary">
+                  Add monitor
+                </Link>
+              )
             }
           />
         ) : (
           <>
             <div className="overflow-x-auto">
-              <table className="w-full text-left text-[13px]">
+              <table className="w-full text-left text-sm">
                 <thead>
                   <tr className="border-b border-line text-xs uppercase text-ink-muted">
                     <th className="px-4 py-2 font-semibold">Monitor</th>
@@ -209,9 +237,9 @@ export function MonitorsPage() {
                 </tbody>
               </table>
             </div>
-            <footer className="flex items-center justify-between border-t border-line px-4 py-3 text-[13px] text-ink-muted">
+            <footer className="flex items-center justify-between border-t border-line px-4 py-3 text-sm text-ink-muted">
               <span>
-                Page {monitors.data?.page} of {monitors.data?.totalPages} · {monitors.data?.total} monitor(s)
+                Page {monitors.data?.page} of {monitors.data?.totalPages} · {countLabel(monitors.data?.total ?? 0, 'monitor')}
               </span>
               <span className="flex gap-2">
                 <Button size="sm" variant="ghost" disabled={page <= 1} onClick={() => setPage((value) => value - 1)}>

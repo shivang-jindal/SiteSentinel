@@ -19,7 +19,7 @@ import {
   Textarea,
 } from '../components/ui';
 import { api, ApiError } from '../lib/api';
-import { formatDateTime, relativeTime, toDateTimeLocal } from '../lib/format';
+import { countLabel, formatDateTime, relativeTime, toDateTimeLocal } from '../lib/format';
 import { useSession } from '../lib/session';
 
 const WEEKDAYS = [
@@ -198,15 +198,16 @@ export function MaintenancePage() {
       />
 
       {activeCount > 0 ? (
-        <div className="mb-4 rounded-lg border border-warning/30 bg-warning-soft px-4 py-3 text-[13px] text-ink">
-          {activeCount} maintenance window(s) are active now. Notifications for their monitors are suppressed;
+        <div className="mb-4 rounded-lg border border-warning/30 bg-warning-soft px-4 py-3 text-sm text-ink">
+          {countLabel(activeCount, 'maintenance window', 'maintenance windows')}{' '}
+          {activeCount === 1 ? 'is' : 'are'} active now. Notifications for their monitors are suppressed;
           monitoring continues.
         </div>
       ) : null}
 
       <div className="card">
         {windows.isLoading ? (
-          <p className="p-4 text-[13px] text-ink-muted">Loading maintenance windows…</p>
+          <p className="p-4 text-sm text-ink-muted">Loading maintenance windows…</p>
         ) : windows.isError ? (
           <div className="p-4">
             <ErrorState message="Failed to load maintenance windows." onRetry={() => void windows.refetch()} />
@@ -239,7 +240,7 @@ export function MaintenancePage() {
                       {!window.enabled ? <Badge tone="neutral">Disabled</Badge> : null}
                       {window.suppressNotifications ? <Badge tone="info">Suppresses alerts</Badge> : <Badge tone="neutral">Alerts on</Badge>}
                     </div>
-                    <p className="mt-1 text-[13px] text-ink-muted">
+                    <p className="mt-1 text-sm text-ink-muted">
                       {formatDateTime(window.startsAt)} → {formatDateTime(window.endsAt)} ({window.timezone})
                     </p>
                     <p className="mt-0.5 text-xs text-ink-subtle">
@@ -255,7 +256,7 @@ export function MaintenancePage() {
                         ? `Monitors: ${window.monitorNames.join(', ')}`
                         : 'No monitors linked'}
                     </p>
-                    {window.reason ? <p className="mt-1 text-[13px] text-ink">{window.reason}</p> : null}
+                    {window.reason ? <p className="mt-1 text-sm text-ink">{window.reason}</p> : null}
                   </div>
                   <div className="flex shrink-0 flex-wrap gap-2">
                     <Button
@@ -334,24 +335,30 @@ function MaintenanceForm({
   onSubmit: (form: FormState) => void;
 }) {
   const [form, setForm] = useState<FormState>(initial);
-  const [error, setError] = useState<string | null>(null);
+  const [attempted, setAttempted] = useState(false);
 
   const patch = (value: Partial<FormState>) => setForm((current) => ({ ...current, ...value }));
 
-  const problems = useMemo(() => {
-    const list: string[] = [];
-    if (!form.name.trim()) list.push('Give the window a name.');
-    if (form.monitorIds.length === 0) list.push('Select at least one monitor.');
-    if (!form.startsAt || Number.isNaN(Date.parse(form.startsAt))) list.push('Enter a valid start.');
-    if (!form.endsAt || Number.isNaN(Date.parse(form.endsAt))) list.push('Enter a valid end.');
+  const fieldErrors = useMemo(() => {
+    const errors: Partial<
+      Record<'name' | 'monitors' | 'startsAt' | 'endsAt' | 'durationMinutes' | 'weekdays', string>
+    > = {};
+    if (!form.name.trim()) errors.name = 'Give the window a name.';
+    if (form.monitorIds.length === 0) errors.monitors = 'Select at least one monitor.';
+    if (!form.startsAt || Number.isNaN(Date.parse(form.startsAt))) errors.startsAt = 'Enter a valid start.';
+    if (!form.endsAt || Number.isNaN(Date.parse(form.endsAt))) errors.endsAt = 'Enter a valid end.';
     if (form.recurrenceKind !== 'none' && !(Number(form.durationMinutes) > 0)) {
-      list.push('Set how long each recurrence lasts.');
+      errors.durationMinutes = 'Set how long each recurrence lasts.';
     }
     if (form.recurrenceKind === 'weekly' && form.weekdays.length === 0) {
-      list.push('Choose at least one weekday.');
+      errors.weekdays = 'Choose at least one weekday.';
     }
-    return list;
+    return errors;
   }, [form]);
+
+  const problems = Object.values(fieldErrors);
+  const visibleError = (key: keyof typeof fieldErrors): string | undefined =>
+    attempted ? fieldErrors[key] : undefined;
 
   return (
     <Modal
@@ -369,7 +376,7 @@ function MaintenanceForm({
             variant="primary"
             loading={submitting}
             onClick={() => {
-              setError(problems[0] ?? null);
+              setAttempted(true);
               if (problems.length === 0) onSubmit(form);
             }}
           >
@@ -379,27 +386,48 @@ function MaintenanceForm({
       }
     >
       <div className="space-y-4">
-        {error ? (
-          <p role="alert" className="rounded-lg border border-danger/30 bg-danger-soft px-3 py-2 text-[13px] text-[color:var(--color-danger)]">
-            {error}
+        {attempted && problems.length > 0 ? (
+          <p role="alert" className="rounded-lg border border-danger/30 bg-danger-soft px-3 py-2 text-sm text-[color:var(--color-danger)]">
+            {problems.length} field{problems.length === 1 ? '' : 's'} need attention before this window can be saved.
           </p>
         ) : null}
 
-        <Field label="Name" required>
-          {({ id }) => (
-            <Input id={id} value={form.name} maxLength={120} onChange={(event) => patch({ name: event.target.value })} />
+        <Field label="Name" required error={visibleError('name')}>
+          {({ id, describedBy, invalid }) => (
+            <Input
+              id={id}
+              aria-describedby={describedBy}
+              invalid={invalid}
+              value={form.name}
+              maxLength={120}
+              onChange={(event) => patch({ name: event.target.value })}
+            />
           )}
         </Field>
 
         <div className="grid gap-4 sm:grid-cols-2">
-          <Field label="Starts" required hint="Local time is converted to an exact instant.">
-            {({ id }) => (
-              <Input id={id} type="datetime-local" value={form.startsAt} onChange={(event) => patch({ startsAt: event.target.value })} />
+          <Field label="Starts" required hint="Local time is converted to an exact instant." error={visibleError('startsAt')}>
+            {({ id, describedBy, invalid }) => (
+              <Input
+                id={id}
+                type="datetime-local"
+                aria-describedby={describedBy}
+                invalid={invalid}
+                value={form.startsAt}
+                onChange={(event) => patch({ startsAt: event.target.value })}
+              />
             )}
           </Field>
-          <Field label="Ends" required>
-            {({ id }) => (
-              <Input id={id} type="datetime-local" value={form.endsAt} onChange={(event) => patch({ endsAt: event.target.value })} />
+          <Field label="Ends" required error={visibleError('endsAt')}>
+            {({ id, describedBy, invalid }) => (
+              <Input
+                id={id}
+                type="datetime-local"
+                aria-describedby={describedBy}
+                invalid={invalid}
+                value={form.endsAt}
+                onChange={(event) => patch({ endsAt: event.target.value })}
+              />
             )}
           </Field>
         </div>
@@ -432,13 +460,15 @@ function MaintenanceForm({
                 <Input id={id} type="time" value={form.timeOfDay} onChange={(event) => patch({ timeOfDay: event.target.value })} />
               )}
             </Field>
-            <Field label="Duration (minutes)">
-              {({ id }) => (
+            <Field label="Duration (minutes)" error={visibleError('durationMinutes')}>
+              {({ id, describedBy, invalid }) => (
                 <Input
                   id={id}
                   type="number"
                   min={1}
                   max={10080}
+                  aria-describedby={describedBy}
+                  invalid={invalid}
                   value={form.durationMinutes}
                   onChange={(event) => patch({ durationMinutes: event.target.value })}
                 />
@@ -446,7 +476,7 @@ function MaintenanceForm({
             </Field>
             {form.recurrenceKind === 'weekly' ? (
               <div className="sm:col-span-2">
-                <p className="mb-1.5 text-[13px] font-medium text-ink">Weekdays</p>
+                <p className="mb-1.5 text-sm font-medium text-ink">Weekdays</p>
                 <div className="flex flex-wrap gap-3">
                   {WEEKDAYS.map((day) => (
                     <Checkbox
@@ -463,6 +493,11 @@ function MaintenanceForm({
                     />
                   ))}
                 </div>
+                {visibleError('weekdays') ? (
+                  <p role="alert" className="mt-1 text-xs text-danger">
+                    {visibleError('weekdays')}
+                  </p>
+                ) : null}
               </div>
             ) : null}
           </div>
@@ -485,28 +520,35 @@ function MaintenanceForm({
         </div>
 
         <div>
-          <p className="mb-1.5 text-[13px] font-medium text-ink">
-            Monitors <span className="text-danger">*</span>
+          <p className="mb-1.5 text-sm font-medium text-ink">
+            Monitors <span className="text-danger" aria-hidden="true">*</span>
           </p>
           {monitors.length === 0 ? (
-            <p className="text-[13px] text-ink-muted">No monitors exist yet. Create one first.</p>
+            <p className="text-sm text-ink-muted">No monitors exist yet. Create one first.</p>
           ) : (
-            <div className="grid max-h-48 gap-2 overflow-y-auto rounded-lg border border-line p-3 sm:grid-cols-2">
-              {monitors.map((monitor) => (
-                <Checkbox
-                  key={monitor.id}
-                  label={monitor.name}
-                  checked={form.monitorIds.includes(monitor.id)}
-                  onChange={(event) =>
-                    patch({
-                      monitorIds: event.target.checked
-                        ? [...form.monitorIds, monitor.id]
-                        : form.monitorIds.filter((value) => value !== monitor.id),
-                    })
-                  }
-                />
-              ))}
-            </div>
+            <>
+              <div className="grid max-h-48 gap-2 overflow-y-auto rounded-lg border border-line p-3 sm:grid-cols-2">
+                {monitors.map((monitor) => (
+                  <Checkbox
+                    key={monitor.id}
+                    label={monitor.name}
+                    checked={form.monitorIds.includes(monitor.id)}
+                    onChange={(event) =>
+                      patch({
+                        monitorIds: event.target.checked
+                          ? [...form.monitorIds, monitor.id]
+                          : form.monitorIds.filter((value) => value !== monitor.id),
+                      })
+                    }
+                  />
+                ))}
+              </div>
+              {visibleError('monitors') ? (
+                <p role="alert" className="mt-1 text-xs text-danger">
+                  {visibleError('monitors')}
+                </p>
+              ) : null}
+            </>
           )}
         </div>
       </div>

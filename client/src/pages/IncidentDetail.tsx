@@ -7,7 +7,7 @@ import { INCIDENT_STATUS_LABELS } from '@sitesentinel/shared';
 
 import { Modal } from '../components/Modal';
 import { useToast } from '../components/Toast';
-import { Badge, Button, ErrorState, PageHeader, Textarea } from '../components/ui';
+import { Badge, Button, ErrorState, PageHeader, Skeleton, Textarea } from '../components/ui';
 import { api, ApiError } from '../lib/api';
 import { formatDateTime, formatDuration, relativeTime } from '../lib/format';
 import { useSession } from '../lib/session';
@@ -27,6 +27,16 @@ function eventTone(eventType: string) {
       return 'neutral' as const;
   }
 }
+
+const EVENT_LABELS: Record<string, string> = {
+  detected: 'Detected',
+  alert_sent: 'Alert sent',
+  acknowledged: 'Acknowledged',
+  note: 'Note',
+  update: 'Update',
+  resolved: 'Resolved',
+  maintenance: 'Maintenance',
+};
 
 export function IncidentDetailPage() {
   const { incidentId = '' } = useParams();
@@ -107,6 +117,22 @@ export function IncidentDetailPage() {
     );
   }
 
+  if (incident.isLoading) {
+    return (
+      <>
+        <PageHeader
+          title="Incident"
+          breadcrumb={<Link to={`/${activeOrganizationId}/incidents`}>Incidents</Link>}
+          description="Loading the incident timeline…"
+        />
+        <div className="grid gap-4 lg:grid-cols-3">
+          <Skeleton className="h-80 lg:col-span-2" />
+          <Skeleton className="h-80" />
+        </div>
+      </>
+    );
+  }
+
   const data = incident.data?.incident;
   const isResolved = data?.status === 'resolved';
 
@@ -138,12 +164,12 @@ export function IncidentDetailPage() {
         }
       />
 
-      <div className="grid gap-4 lg:grid-cols-3">
-        <div className="space-y-4 lg:col-span-2">
+        <div className="grid gap-4 lg:grid-cols-3">
+          <div className="min-w-0 space-y-4 lg:col-span-2">
           <section className="card">
             <header className="border-b border-line px-4 py-3">
               <h2>Timeline</h2>
-              <p className="mt-0.5 text-[13px] text-ink-muted">
+              <p className="mt-0.5 text-sm text-ink-muted">
                 Every entry is persisted; the newest activity is added by the probe, an alert or an operator.
               </p>
             </header>
@@ -162,22 +188,22 @@ export function IncidentDetailPage() {
                       aria-hidden="true"
                     />
                     <div className="flex flex-wrap items-center gap-2">
-                      <Badge tone={eventTone(event.eventType)}>{event.eventType.replace('_', ' ')}</Badge>
-                      <span className="text-[11px] text-ink-subtle">
+                      <Badge tone={eventTone(event.eventType)}>{EVENT_LABELS[event.eventType] ?? event.eventType.replace('_', ' ')}</Badge>
+                      <span className="text-xs text-ink-subtle">
                         {formatDateTime(event.createdAt)} · {relativeTime(event.createdAt)}
                       </span>
                     </div>
-                    <p className="mt-1 text-[13px] text-ink">{event.message}</p>
+                    <p className="mt-1 text-sm text-ink">{event.message}</p>
                     {event.actorName ? <p className="text-xs text-ink-subtle">by {event.actorName}</p> : null}
                   </li>
                 ))}
               </ol>
             ) : (
-              <p className="px-4 py-6 text-[13px] text-ink-muted">No timeline entries yet.</p>
+              <p className="px-4 py-6 text-sm text-ink-muted">No timeline entries yet.</p>
             )}
             <div className="border-t border-line px-4 py-3">
               <label className="flex flex-col gap-1.5">
-                <span className="text-[13px] font-medium text-ink">Add an internal note</span>
+                <span className="text-sm font-medium text-ink">Add an internal note</span>
                 <Textarea
                   rows={3}
                   value={note}
@@ -207,7 +233,7 @@ export function IncidentDetailPage() {
               </header>
               <ul className="divide-y divide-line">
                 {data.alerts.map((alert) => (
-                  <li key={alert.id} className="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 text-[13px]">
+                  <li key={alert.id} className="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 text-sm">
                     <span className="text-ink">
                       {alert.channelName} <span className="text-ink-subtle">({alert.channelType})</span>
                     </span>
@@ -225,13 +251,13 @@ export function IncidentDetailPage() {
           ) : null}
         </div>
 
-        <div className="space-y-4">
+        <div className="min-w-0 space-y-4">
           <section className="card">
             <header className="border-b border-line px-4 py-3">
               <h2>Summary</h2>
             </header>
             {data ? (
-              <dl className="grid gap-3 px-4 py-4 text-[13px]">
+              <dl className="grid gap-3 px-4 py-4 text-sm">
                 <div className="flex items-center justify-between gap-2">
                   <dt className="text-ink-muted">Status</dt>
                   <dd>
@@ -280,7 +306,7 @@ export function IncidentDetailPage() {
                   <li key={monitor.id} className="py-3">
                     <Link
                       to={`/${activeOrganizationId}/monitors/${monitor.id}`}
-                      className="text-[13px] font-medium text-ink no-underline hover:text-brand-400"
+                      className="text-sm font-medium text-ink no-underline hover:text-brand-400"
                     >
                       {monitor.name}
                     </Link>
@@ -291,7 +317,7 @@ export function IncidentDetailPage() {
                 ))}
               </ul>
             ) : (
-              <p className="px-4 py-4 text-[13px] text-ink-muted">No monitors linked.</p>
+              <p className="px-4 py-4 text-sm text-ink-muted">No monitors linked.</p>
             )}
           </section>
         </div>
@@ -314,7 +340,7 @@ export function IncidentDetailPage() {
         }
       >
         <label className="flex flex-col gap-1.5">
-          <span className="text-[13px] font-medium text-ink">Note (optional)</span>
+          <span className="text-sm font-medium text-ink">Note (optional)</span>
           <Textarea rows={3} value={ackNote} maxLength={1000} onChange={(event) => setAckNote(event.target.value)} />
         </label>
       </Modal>
@@ -341,7 +367,7 @@ export function IncidentDetailPage() {
         }
       >
         <label className="flex flex-col gap-1.5">
-          <span className="text-[13px] font-medium text-ink">Resolution reason</span>
+          <span className="text-sm font-medium text-ink">Resolution reason</span>
           <Textarea
             rows={3}
             value={resolution}
@@ -349,6 +375,9 @@ export function IncidentDetailPage() {
             placeholder="What fixed it? e.g. Upstream provider recovered; two consecutive checks succeeded."
             onChange={(event) => setResolution(event.target.value)}
           />
+          <span className="text-xs text-ink-subtle">
+            {resolution.trim().length < 3 ? 'At least 3 characters are required.' : `${resolution.trim().length} / 1000 characters`}
+          </span>
         </label>
       </Modal>
     </>

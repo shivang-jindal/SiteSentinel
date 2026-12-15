@@ -49,7 +49,7 @@ function RequireOrganization({ children }: { children: React.ReactNode }) {
         <div className="card w-full max-w-md">
           <div className="px-5 py-5">
             <h2 className="text-lg font-semibold text-ink">Organization not available</h2>
-            <p className="mt-2 text-[13px] text-ink-muted">
+            <p className="mt-2 text-sm text-ink-muted">
               You are not a member of this organization, or it no longer exists.
             </p>
             <button

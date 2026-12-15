@@ -93,7 +93,7 @@ export function GoogleSignInButton({
       {error ? (
         <p
           role="alert"
-          className="mt-2 text-center text-[13px] text-[color:var(--color-danger)]"
+          className="mt-2 text-center text-sm text-[color:var(--color-danger)]"
         >
           {error}
         </p>

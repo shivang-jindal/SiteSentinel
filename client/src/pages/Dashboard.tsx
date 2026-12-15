@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
 
@@ -10,11 +11,12 @@ import type {
 } from '@sitesentinel/shared';
 import { INCIDENT_STATUS_LABELS, UPTIME_METHOD_SHORT } from '@sitesentinel/shared';
 
-import { Badge, EmptyState, type BadgeTone } from '../components/ui';
+import { Badge, EmptyState, ErrorState, PageHeader, Skeleton, type BadgeTone } from '../components/ui';
 import { api } from '../lib/api';
 import {
   certificateCountdown,
   certificateTone,
+  countLabel,
   formatDateTime,
   formatDuration,
   relativeTime,
@@ -74,7 +76,7 @@ function CertificateRow({
     <li className="py-3 first:pt-0 last:pb-0">
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div className="min-w-0">
-          <Link to={`/${organizationId}/monitors/${certificate.monitorId}`} className="block truncate text-[13px] font-medium text-ink no-underline hover:text-brand-400">
+          <Link to={`/${organizationId}/monitors/${certificate.monitorId}`} className="block truncate text-sm font-medium text-ink no-underline hover:text-brand-400">
             {certificate.monitorName}
           </Link>
           <p className="truncate text-xs text-ink-subtle">
@@ -87,11 +89,21 @@ function CertificateRow({
       <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-surface-sunken" aria-hidden="true">
         <div className={`h-full rounded-full ${barColor}`} style={{ width: `${urgency}%` }} />
       </div>
-      <p className="mt-1 text-[11px] text-ink-subtle">
+      <p className="mt-1 text-xs text-ink-subtle">
         {certificate.expiresAt ? `Expires ${formatDateTime(certificate.expiresAt)}` : certificate.safeMessage}
         {certificate.checkedAt ? ` · checked ${relativeTime(certificate.checkedAt)}` : ''}
       </p>
     </li>
+  );
+}
+
+function MetricCard({ label, value, detail, tone }: { label: string; value: ReactNode; detail: ReactNode; tone?: string }) {
+  return (
+    <div className="card p-4">
+      <p className="text-xs font-medium uppercase tracking-wide text-ink-muted">{label}</p>
+      <p className={`tabular mt-2 text-3xl font-semibold ${tone ?? 'text-ink'}`}>{value}</p>
+      <p className="mt-1 text-xs text-ink-subtle">{detail}</p>
+    </div>
   );
 }
 
@@ -117,10 +129,8 @@ export function DashboardPage() {
   if (summary.isError) {
     return (
       <>
-        <div className="page-header">
-          <h1>Dashboard</h1>
-        </div>
-        <div className="card p-4">Failed to load the dashboard.</div>
+        <PageHeader title="Dashboard" />
+        <ErrorState message="The dashboard summary could not be loaded." onRetry={() => void summary.refetch()} />
       </>
     );
   }
@@ -134,59 +144,71 @@ export function DashboardPage() {
 
   return (
     <>
-      <div className="mb-5 flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <h1>Dashboard</h1>
-          <p className="mt-1 text-[13px] text-ink-muted">
-            {data ? `${data.rangeLabel} · ${UPTIME_METHOD_SHORT}` : 'Loading your monitoring summary…'}
-          </p>
-        </div>
-        <Link to={`/${activeOrganizationId}/monitors`} className="btn btn-secondary">
-          View monitors
-        </Link>
-      </div>
+      <PageHeader
+        title="Dashboard"
+        description={data ? `${data.rangeLabel} · ${UPTIME_METHOD_SHORT}` : 'Your monitoring summary.'}
+        actions={
+          <Link to={`/${activeOrganizationId}/monitors`} className="btn btn-secondary">
+            View monitors
+          </Link>
+        }
+      />
 
-      <div className="dashboard-hero mb-5 overflow-hidden rounded-xl border border-brand-500/20 p-5 sm:p-7">
-        <div className="relative z-10 max-w-2xl">
-          <p className="dashboard-kicker">Signal health / {data?.rangeLabel ?? 'last 24 hours'}</p>
+      {summary.isLoading ? (
+        <div role="status" className="mb-5">
+          <span className="sr-only">Loading the dashboard summary…</span>
+          <Skeleton className="h-32" />
+        </div>
+      ) : (
+        <section className="card mb-5 p-5 sm:p-6">
+          <p className="text-xs font-semibold uppercase tracking-wide text-ink-muted">
+            Organization uptime · {data?.rangeLabel ?? 'last 24 hours'}
+          </p>
           <div className="mt-2 flex flex-wrap items-end gap-x-4 gap-y-2">
-            <p className="text-4xl font-semibold tracking-tight text-ink">
+            <p className="tabular text-4xl font-semibold tracking-tight text-ink">
               {availability === null ? 'No data yet' : `${availability}%`}
             </p>
-            <p className="mb-1 text-sm text-ink-muted">organization uptime</p>
           </div>
-          <p className="mt-2 text-sm text-ink-muted">
+          <p className="mt-2 max-w-2xl text-sm text-ink-muted">
             {data?.totalChecks ?? 0} checks recorded in this window.
             {data?.coverage !== null && data?.coverage !== undefined
               ? ` Data coverage ${Math.round(data.coverage * 100)}% of ${data.expectedChecks} expected probes.`
               : ''}
-            {data?.staleMonitorCount ? ` ${data.staleMonitorCount} monitor(s) are stale.` : ''}
+            {data?.staleMonitorCount
+              ? ` ${countLabel(data.staleMonitorCount, 'monitor')} ${data.staleMonitorCount === 1 ? 'is' : 'are'} stale.`
+              : ''}
           </p>
-        </div>
-        <div className="dashboard-orbit" aria-hidden="true" />
-      </div>
+        </section>
+      )}
 
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <div className="card">
-          <p className="text-xs font-medium uppercase tracking-wide text-ink-muted">Total monitors</p>
-          <p className="mt-2 text-3xl font-semibold text-ink">{totalMonitors}</p>
-          <p className="mt-1 text-xs text-ink-subtle">{stateCounts.paused ?? 0} paused</p>
-        </div>
-        <div className="card">
-          <p className="text-xs font-medium uppercase tracking-wide text-ink-muted">Up</p>
-          <p className="mt-2 text-3xl font-semibold text-success">{stateCounts.up ?? 0}</p>
-          <p className="mt-1 text-xs text-ink-subtle">{stateCounts.degraded ?? 0} degraded</p>
-        </div>
-        <div className="card">
-          <p className="text-xs font-medium uppercase tracking-wide text-ink-muted">Down</p>
-          <p className="mt-2 text-3xl font-semibold text-danger">{stateCounts.down ?? 0}</p>
-          <p className="mt-1 text-xs text-ink-subtle">{(stateCounts.unknown ?? 0) + (stateCounts.pending ?? 0)} unknown / pending</p>
-        </div>
-        <div className="card">
-          <p className="text-xs font-medium uppercase tracking-wide text-ink-muted">Open incidents</p>
-          <p className="mt-2 text-3xl font-semibold text-warning">{data?.openIncidentCount ?? 0}</p>
-          <p className="mt-1 text-xs text-ink-subtle">{data?.incidentsLast24h ?? 0} in the last 24h</p>
-        </div>
+        {summary.isLoading ? (
+          <>
+            <span role="status" className="sr-only">
+              Loading monitor counts…
+            </span>
+            {Array.from({ length: 4 }, (_, index) => (
+              <Skeleton key={index} className="h-28" />
+            ))}
+          </>
+        ) : (
+          <>
+            <MetricCard label="Total monitors" value={totalMonitors} detail={`${stateCounts.paused ?? 0} paused`} />
+            <MetricCard label="Up" value={stateCounts.up ?? 0} detail={`${stateCounts.degraded ?? 0} degraded`} tone="text-success" />
+            <MetricCard
+              label="Down"
+              value={stateCounts.down ?? 0}
+              detail={`${(stateCounts.unknown ?? 0) + (stateCounts.pending ?? 0)} unknown / pending`}
+              tone="text-danger"
+            />
+            <MetricCard
+              label="Open incidents"
+              value={data?.openIncidentCount ?? 0}
+              detail={`${data?.incidentsLast24h ?? 0} in the last 24h`}
+              tone="text-warning"
+            />
+          </>
+        )}
       </div>
 
       {data?.warnings.length ? (
@@ -196,13 +218,13 @@ export function DashboardPage() {
               key={`${warning.code}-${warning.message}`}
               className={
                 warning.level === 'critical'
-                  ? 'rounded-lg border border-danger/30 bg-danger-soft px-4 py-3 text-[13px] text-ink'
+                  ? 'rounded-lg border border-danger/30 bg-danger-soft px-4 py-3 text-sm text-ink'
                   : warning.level === 'warning'
-                    ? 'rounded-lg border border-warning/30 bg-warning-soft px-4 py-3 text-[13px] text-ink'
-                    : 'rounded-lg border border-info/30 bg-info-soft px-4 py-3 text-[13px] text-ink'
+                    ? 'rounded-lg border border-warning/30 bg-warning-soft px-4 py-3 text-sm text-ink'
+                    : 'rounded-lg border border-info/30 bg-info-soft px-4 py-3 text-sm text-ink'
               }
             >
-              <span className="font-semibold uppercase tracking-wide text-xs">
+              <span className="text-xs font-semibold uppercase tracking-wide">
                 {warning.level === 'critical' ? 'Critical' : warning.level === 'warning' ? 'Warning' : 'Info'}
               </span>{' '}
               {warning.message}
@@ -212,12 +234,12 @@ export function DashboardPage() {
       ) : null}
 
       <div className="mt-5 grid gap-4 lg:grid-cols-3">
-        <div className="space-y-4 lg:col-span-2">
+        <div className="min-w-0 space-y-4 lg:col-span-2">
           <section className="card">
             <header className="flex flex-wrap items-start justify-between gap-2 border-b border-line px-4 py-3">
               <div>
                 <h2>Certificates</h2>
-                <p className="mt-0.5 text-[13px] text-ink-muted">
+                <p className="mt-0.5 text-sm text-ink-muted">
                   Countdown measured from now against the last real TLS handshake.
                 </p>
               </div>
@@ -231,9 +253,12 @@ export function DashboardPage() {
             </header>
             <div className="px-4 py-2">
               {certificates.isLoading ? (
-                <p className="py-4 text-[13px] text-ink-muted">Loading certificates…</p>
+                <div className="space-y-2 py-3" aria-hidden="true">
+                  <Skeleton className="h-4 w-1/2" />
+                  <Skeleton className="h-3 w-2/3" />
+                </div>
               ) : certificates.isError ? (
-                <p className="py-4 text-[13px] text-danger">Failed to load the certificate inventory.</p>
+                <ErrorState message="The certificate inventory could not be loaded." onRetry={() => void certificates.refetch()} />
               ) : certificateRows.length === 0 ? (
                 <EmptyState
                   title="No certificate data yet"
@@ -252,7 +277,7 @@ export function DashboardPage() {
           <section className="card">
             <header className="flex items-center justify-between border-b border-line px-4 py-3">
               <h2>Recent incidents</h2>
-              <Link to={`/${activeOrganizationId}/incidents`} className="text-[13px] text-brand-400">
+              <Link to={`/${activeOrganizationId}/incidents`} className="text-sm text-brand-400">
                 All incidents
               </Link>
             </header>
@@ -261,7 +286,7 @@ export function DashboardPage() {
                 {data.recentIncidents.map((incident) => (
                   <li key={incident.id} className="py-3 first:pt-3 last:pb-3">
                     <div className="flex flex-wrap items-start justify-between gap-2">
-                      <Link to={`/${activeOrganizationId}/incidents/${incident.id}`} className="text-[13px] font-medium text-ink no-underline hover:text-brand-400">
+                      <Link to={`/${activeOrganizationId}/incidents/${incident.id}`} className="text-sm font-medium text-ink no-underline hover:text-brand-400">
                         {incident.title}
                       </Link>
                       <div className="flex flex-wrap gap-1.5">
@@ -281,7 +306,7 @@ export function DashboardPage() {
                 ))}
               </ul>
             ) : (
-              <div className="px-4 py-6 text-[13px] text-ink-muted">No incidents recorded yet.</div>
+              <div className="px-4 py-6 text-sm text-ink-muted">No incidents recorded yet.</div>
             )}
           </section>
 
@@ -289,15 +314,15 @@ export function DashboardPage() {
             <section className="card">
               <header className="border-b border-line px-4 py-3">
                 <h2>Slowest endpoints</h2>
-                <p className="mt-0.5 text-[13px] text-ink-muted">Average latency in the selected window.</p>
+                <p className="mt-0.5 text-sm text-ink-muted">Average latency in the selected window.</p>
               </header>
               <ul className="divide-y divide-line px-4">
                 {data.slowestMonitors.map((monitor) => (
                   <li key={monitor.id} className="flex items-center justify-between gap-3 py-2.5">
-                    <Link to={`/${activeOrganizationId}/monitors/${monitor.id}`} className="truncate text-[13px] text-ink no-underline hover:text-brand-400">
+                    <Link to={`/${activeOrganizationId}/monitors/${monitor.id}`} className="truncate text-sm text-ink no-underline hover:text-brand-400">
                       {monitor.name}
                     </Link>
-                    <span className="tabular shrink-0 text-[13px] text-ink-muted">
+                    <span className="tabular shrink-0 text-sm text-ink-muted">
                       {monitor.averageLatencyMs} ms · {monitor.checks} checks
                     </span>
                   </li>
@@ -307,14 +332,21 @@ export function DashboardPage() {
           ) : null}
         </div>
 
-        <div className="space-y-4">
+        <div className="min-w-0 space-y-4">
           <section className="card">
             <header className="border-b border-line px-4 py-3">
               <h2>Activity</h2>
-              <p className="mt-0.5 text-[13px] text-ink-muted">Persisted incident timeline events.</p>
+              <p className="mt-0.5 text-sm text-ink-muted">Persisted incident timeline events.</p>
             </header>
             {activity.isLoading ? (
-              <p className="px-4 py-4 text-[13px] text-ink-muted">Loading activity…</p>
+              <div className="space-y-2 px-4 py-4" aria-hidden="true">
+                <Skeleton className="h-4 w-2/3" />
+                <Skeleton className="h-3 w-1/2" />
+              </div>
+            ) : activity.isError ? (
+              <div className="px-4 py-4">
+                <ErrorState message="Activity could not be loaded." onRetry={() => void activity.refetch()} />
+              </div>
             ) : activity.data?.activity.length ? (
               <ol className="px-4 py-3">
                 {activity.data.activity.map((event) => (
@@ -322,9 +354,9 @@ export function DashboardPage() {
                     <span className="absolute -left-[3px] top-1.5 h-1.5 w-1.5 rounded-full bg-brand-500" aria-hidden="true" />
                     <div className="flex flex-wrap items-center gap-1.5">
                       <Badge tone={EVENT_TONES[event.eventType]}>{EVENT_LABELS[event.eventType]}</Badge>
-                      <span className="text-[11px] text-ink-subtle">{relativeTime(event.createdAt)}</span>
+                      <span className="text-xs text-ink-subtle">{relativeTime(event.createdAt)}</span>
                     </div>
-                    <Link to={`/${activeOrganizationId}/incidents/${event.incidentId}`} className="mt-1 block text-[13px] text-ink no-underline hover:text-brand-400">
+                    <Link to={`/${activeOrganizationId}/incidents/${event.incidentId}`} className="mt-1 block text-sm text-ink no-underline hover:text-brand-400">
                       {event.message}
                     </Link>
                     <p className="text-xs text-ink-subtle">
@@ -335,7 +367,7 @@ export function DashboardPage() {
                 ))}
               </ol>
             ) : (
-              <div className="px-4 py-6 text-[13px] text-ink-muted">No incident activity yet.</div>
+              <div className="px-4 py-6 text-sm text-ink-muted">No incident activity yet.</div>
             )}
           </section>
 
@@ -348,17 +380,17 @@ export function DashboardPage() {
                 {data.activeMaintenance.map((window) => (
                   <li key={window.id} className="py-3">
                     <div className="flex items-center justify-between gap-2">
-                      <span className="truncate text-[13px] font-medium text-ink">{window.name}</span>
+                      <span className="truncate text-sm font-medium text-ink">{window.name}</span>
                       <Badge tone="warning">Active</Badge>
                     </div>
                     <p className="mt-0.5 text-xs text-ink-subtle">
-                      {window.monitorCount} monitor(s) · ends {relativeTime(window.endsAt)}
+                      {countLabel(window.monitorCount, 'monitor')} · ends {relativeTime(window.endsAt)}
                     </p>
                   </li>
                 ))}
               </ul>
             ) : (
-              <div className="px-4 py-6 text-[13px] text-ink-muted">No maintenance window is active right now.</div>
+              <div className="px-4 py-6 text-sm text-ink-muted">No maintenance window is active right now.</div>
             )}
           </section>
         </div>

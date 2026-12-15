@@ -7,7 +7,7 @@ import { INCIDENT_SEVERITIES, INCIDENT_STATUSES, INCIDENT_STATUS_LABELS } from '
 
 import { Badge, Button, EmptyState, ErrorState, Input, PageHeader, Select, TableSkeleton, type BadgeTone } from '../components/ui';
 import { api } from '../lib/api';
-import { formatDuration, relativeTime } from '../lib/format';
+import { countLabel, formatDuration, relativeTime } from '../lib/format';
 import { useSession } from '../lib/session';
 
 export function severityTone(severity: IncidentSeverity): BadgeTone {
@@ -44,6 +44,18 @@ export function IncidentsPage() {
   });
 
   const resetPage = () => setPage(1);
+  const filtersActive = status !== 'all' || severity !== 'all' || search.trim().length > 0 || Boolean(monitorIdFilter);
+  const clearAllFilters = () => {
+    setStatus('all');
+    setSeverity('all');
+    setSearch('');
+    resetPage();
+    if (monitorIdFilter) {
+      const next = new URLSearchParams(searchParams);
+      next.delete('monitorId');
+      setSearchParams(next);
+    }
+  };
 
   return (
     <>
@@ -53,16 +65,12 @@ export function IncidentsPage() {
       />
 
       {monitorIdFilter ? (
-        <div className="mb-4 flex flex-wrap items-center gap-2 text-[13px] text-ink-muted">
+        <div className="mb-4 flex flex-wrap items-center gap-2 text-sm text-ink-muted">
           <Badge tone="brand">Filtered to one monitor</Badge>
           <button
             type="button"
             className="underline hover:text-ink"
-            onClick={() => {
-              const next = new URLSearchParams(searchParams);
-              next.delete('monitorId');
-              setSearchParams(next);
-            }}
+            onClick={clearAllFilters}
           >
             Clear filter
           </button>
@@ -71,7 +79,7 @@ export function IncidentsPage() {
       <div className="card mb-4">
         <div className="grid gap-3 p-4 sm:grid-cols-3">
           <label className="flex flex-col gap-1.5">
-            <span className="text-[13px] font-medium text-ink">Status</span>
+            <span className="text-sm font-medium text-ink">Status</span>
             <Select
               value={status}
               onChange={(event) => {
@@ -88,7 +96,7 @@ export function IncidentsPage() {
             </Select>
           </label>
           <label className="flex flex-col gap-1.5">
-            <span className="text-[13px] font-medium text-ink">Severity</span>
+            <span className="text-sm font-medium text-ink">Severity</span>
             <Select
               value={severity}
               onChange={(event) => {
@@ -105,7 +113,7 @@ export function IncidentsPage() {
             </Select>
           </label>
           <label className="flex flex-col gap-1.5">
-            <span className="text-[13px] font-medium text-ink">Search</span>
+            <span className="text-sm font-medium text-ink">Search</span>
             <Input
               value={search}
               placeholder="Incident title…"
@@ -116,6 +124,14 @@ export function IncidentsPage() {
             />
           </label>
         </div>
+        {filtersActive ? (
+          <div className="flex items-center justify-between gap-2 border-t border-line px-4 py-2">
+            <span className="text-xs text-ink-subtle">Filters are narrowing the list.</span>
+            <Button size="sm" variant="ghost" onClick={clearAllFilters}>
+              Clear filters
+            </Button>
+          </div>
+        ) : null}
       </div>
 
       <div className="card">
@@ -123,12 +139,23 @@ export function IncidentsPage() {
           <TableSkeleton rows={5} columns={4} />
         ) : incidents.isError ? (
           <div className="p-4">
-            <ErrorState message="Failed to load incidents." onRetry={() => void incidents.refetch()} />
+            <ErrorState message="Incidents could not be loaded." onRetry={() => void incidents.refetch()} />
           </div>
         ) : incidents.data?.items.length === 0 ? (
           <EmptyState
-            title="No incidents match"
-            description="When a monitor fails past its threshold, the incident appears here with its full timeline."
+            title={filtersActive ? 'No incidents match' : 'No incidents yet'}
+            description={
+              filtersActive
+                ? 'Change or clear the filters to see more incidents.'
+                : 'When a monitor fails past its threshold, the incident appears here with its full timeline.'
+            }
+            action={
+              filtersActive ? (
+                <Button variant="secondary" onClick={clearAllFilters}>
+                  Clear filters
+                </Button>
+              ) : undefined
+            }
           />
         ) : (
           <>
@@ -162,9 +189,9 @@ export function IncidentsPage() {
                 </li>
               ))}
             </ul>
-            <footer className="flex items-center justify-between border-t border-line px-4 py-3 text-[13px] text-ink-muted">
+            <footer className="flex items-center justify-between border-t border-line px-4 py-3 text-sm text-ink-muted">
               <span>
-                Page {incidents.data?.page} of {incidents.data?.totalPages} · {incidents.data?.total} incident(s)
+                Page {incidents.data?.page} of {incidents.data?.totalPages} · {countLabel(incidents.data?.total ?? 0, 'incident')}
               </span>
               <span className="flex gap-2">
                 <Button size="sm" variant="ghost" disabled={page <= 1} onClick={() => setPage((value) => value - 1)}>

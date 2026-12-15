@@ -82,7 +82,7 @@ export function PublicStatusPage() {
 
   if (page.isLoading) {
     return (
-      <div className="flex min-h-screen items-center justify-center">
+      <div className="flex min-h-screen items-center justify-center" role="status" aria-live="polite">
         <Spinner className="h-6 w-6 text-brand-400" />
         <span className="ml-2 text-sm text-ink-muted">Loading status…</span>
       </div>
@@ -137,10 +137,10 @@ export function PublicStatusPage() {
             </div>
           </div>
           <h1 className="mt-3">{data.title}</h1>
-          {data.description ? <p className="mt-1 text-[13px] text-ink-muted">{data.description}</p> : null}
+          {data.description ? <p className="mt-1 text-sm text-ink-muted">{data.description}</p> : null}
           <div className="mt-4 flex flex-wrap items-center gap-3">
             <Badge tone={meta.tone}>{meta.label}</Badge>
-            <span className="text-[13px] text-ink-muted">{meta.description}</span>
+            <span className="text-sm text-ink-muted">{meta.description}</span>
           </div>
           <p className="mt-3 text-xs text-ink-subtle">
             Generated {formatDateTime(data.generatedAt)} · showing the last {data.windowDays} days
@@ -176,7 +176,7 @@ export function PublicStatusPage() {
               return (
                 <li key={component.label} className="py-4">
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <span className="text-[13px] font-medium text-ink">{component.label}</span>
+                    <span className="text-sm font-medium text-ink">{component.label}</span>
                     <Badge tone={componentTone(component.status)}>{componentLabel(component.status)}</Badge>
                   </div>
                   <div className="mt-2 flex items-center gap-3">
@@ -200,7 +200,7 @@ export function PublicStatusPage() {
                         : `${uptime.uptimePercent}% uptime`}
                     </span>
                   </div>
-                  <p className="mt-1 text-[11px] text-ink-subtle">
+                  <p className="mt-1 text-xs text-ink-subtle">
                     {component.checkedAt ? `Last checked ${relativeTime(component.checkedAt)}` : 'Never checked'}
                     {uptime ? ` · ${uptime.checks} checks in ${uptime.windowDays} days` : ''}
                   </p>
@@ -215,13 +215,13 @@ export function PublicStatusPage() {
             <h2>Incident history</h2>
           </header>
           {data.incidents.length === 0 ? (
-            <p className="px-5 py-6 text-[13px] text-ink-muted">No incidents in the published window.</p>
+            <p className="px-5 py-6 text-sm text-ink-muted">No incidents in the published window.</p>
           ) : (
             <ul className="divide-y divide-line px-5">
               {data.incidents.map((incident) => (
                 <li key={incident.id} className="py-3">
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <span className="text-[13px] font-medium text-ink">{incident.title}</span>
+                    <span className="text-sm font-medium text-ink">{incident.title}</span>
                     <div className="flex gap-1.5">
                       <Badge tone={incident.severity === 'critical' ? 'danger' : incident.severity === 'major' ? 'warning' : 'neutral'}>
                         {incident.severity}

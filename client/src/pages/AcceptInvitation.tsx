@@ -36,18 +36,25 @@ export function AcceptInvitationPage() {
       <div className="space-y-4">
         <FormError message={error} />
         {mutation.isPending ? (
-          <p className="flex items-center gap-2 text-[13px] text-ink-muted">
+          <p className="flex items-center gap-2 text-sm text-ink-muted">
             <Spinner /> Joining…
           </p>
         ) : (
-          <Button
-            variant="primary"
-            className="w-full"
-            disabled={!token}
-            onClick={() => mutation.mutate()}
-          >
-            Accept invitation
-          </Button>
+          <>
+            <Button
+              variant="primary"
+              className="w-full"
+              disabled={!token}
+              onClick={() => mutation.mutate()}
+            >
+              Accept invitation
+            </Button>
+            {!token ? (
+              <p className="text-xs text-ink-subtle">
+                This link has no invitation token. Open the full link from your invitation email.
+              </p>
+            ) : null}
+          </>
         )}
       </div>
     </AuthLayout>

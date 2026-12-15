@@ -57,7 +57,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
           <div
             key={toast.id}
             role={toast.tone === 'error' ? 'alert' : 'status'}
-            className="pointer-events-auto flex w-full max-w-sm items-start gap-2 rounded-lg border border-line bg-white px-3 py-2 text-[13px] shadow-[var(--shadow-pop)]"
+            className="pointer-events-auto flex w-full max-w-sm items-start gap-2 rounded-lg border border-line bg-surface-raised px-3 py-2 text-sm shadow-[var(--shadow-pop)]"
           >
             <span className="mt-0.5">
               {toast.tone === 'success' ? (
@@ -69,6 +69,16 @@ export function ToastProvider({ children }: { children: ReactNode }) {
               )}
             </span>
             <span className="flex-1 text-ink">{toast.message}</span>
+            <button
+              type="button"
+              aria-label="Dismiss notification"
+              className="rounded p-0.5 text-ink-subtle transition-colors hover:text-ink"
+              onClick={() => setToasts((current) => current.filter((item) => item.id !== toast.id))}
+            >
+              <svg className="h-3.5 w-3.5" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+                <path d="m5 5 10 10M15 5 5 15" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
+              </svg>
+            </button>
           </div>
         ))}
       </div>

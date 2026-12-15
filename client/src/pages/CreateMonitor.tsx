@@ -107,7 +107,9 @@ export function CreateMonitorPage() {
     },
     onError: (error) => {
       if (error instanceof ApiError) {
-        setErrors(error.fields);
+        // Local schema errors were already mapped to fields; only replace them
+        // when the server itself returned field-level detail.
+        if (Object.keys(error.fields).length > 0) setErrors(error.fields);
         toast.error(error.message);
       }
     },
@@ -133,7 +135,7 @@ export function CreateMonitorPage() {
       >
         <div className="space-y-4 px-4 py-5">
           {errors.form?.length ? (
-            <p role="alert" className="rounded-lg border border-danger/30 bg-danger-soft px-3 py-2 text-[13px] text-[color:var(--color-danger)]">
+            <p role="alert" className="rounded-lg border border-danger/30 bg-danger-soft px-3 py-2 text-sm text-[color:var(--color-danger)]">
               {errors.form.join(' ')}
             </p>
           ) : null}
@@ -145,7 +147,10 @@ export function CreateMonitorPage() {
                 aria-describedby={describedBy}
                 invalid={invalid}
                 value={form.monitorType}
-                onChange={(event) => patch({ monitorType: event.target.value as MonitorType, target: '' })}
+                onChange={(event) => {
+                  setErrors({});
+                  patch({ monitorType: event.target.value as MonitorType, target: '' });
+                }}
               >
                 {MONITOR_TYPES.map((type) => (
                   <option key={type} value={type} disabled={!IMPLEMENTED_MONITOR_TYPES.includes(type)}>
@@ -298,7 +303,10 @@ export function CreateMonitorPage() {
           </p>
         </div>
 
-        <footer className="flex flex-wrap justify-end gap-2 border-t border-line px-4 py-3">
+        <footer className="flex flex-wrap items-center justify-end gap-2 border-t border-line px-4 py-3">
+          {!implemented ? (
+            <p className="mr-auto text-xs text-ink-subtle">This monitor type is not available in this build.</p>
+          ) : null}
           <Button variant="ghost" onClick={() => navigate(`/${activeOrganizationId}/monitors`)}>
             Cancel
           </Button>
