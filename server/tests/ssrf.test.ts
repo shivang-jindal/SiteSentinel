@@ -157,6 +157,8 @@ describe('http target validation', () => {
   it('restricts the port to the allowlist so a monitor cannot become a scanner', () => {
     const ok = checkHttpTarget('https://example.com:8443/health', ALLOWED_HTTP_PORTS);
     expect(ok.ok).toBe(true);
+    // The prober connects to the returned URL: a non-default allowed port must survive.
+    if (ok.ok) expect(ok.url).toBe('https://example.com:8443/health');
 
     for (const port of [22, 25, 3306, 5432, 6379, 11211, 27017]) {
       const result = checkHttpTarget(`https://example.com:${port}/`, ALLOWED_HTTP_PORTS);

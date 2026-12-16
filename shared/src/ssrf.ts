@@ -445,7 +445,10 @@ export function checkHttpTarget(rawUrl: string, allowedPorts: readonly number[])
     );
   }
 
-  url.port = '';
+  // Keep a non-default port in the normalized URL: the prober connects to
+  // `target.url`, so dropping :8443 here would silently probe :443 instead.
+  const defaultPort = url.protocol === 'https:' ? 443 : 80;
+  if (port === defaultPort) url.port = '';
   return {
     ok: true,
     kind: 'http',
