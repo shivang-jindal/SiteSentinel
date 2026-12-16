@@ -65,8 +65,10 @@ export async function createDatabase(options: {
       connectionString: options.databaseUrl,
       max: options.poolMax ?? 10,
       // Managed providers (Supabase, Neon, RDS) terminate TLS; require it unless
-      // the operator explicitly points at a local socket.
-      ssl: shouldUseSsl(options.databaseUrl) ? { rejectUnauthorized: false } : undefined,
+      // the operator explicitly points at a local socket. Certificates are
+      // verified by default: DATABASE_SSL_CA supplies a private CA and
+      // DATABASE_SSL_NO_VERIFY=1 is the explicit opt-out.
+      ssl: shouldUseSsl(options.databaseUrl) ? databaseSslOptions() : undefined,
     });
     const db = drizzleNodePg(pool, { schema });
     return {
@@ -118,6 +120,19 @@ export async function runMigrations(
 
 function shouldUseSsl(url: string): boolean {
   return !/^postgres(ql)?:\/\/[^@]*@?(localhost|127\.0\.0\.1|\[::1\])/i.test(url) && !/sslmode=disable/i.test(url);
+}
+
+/**
+ * TLS settings for remote Postgres. Verification is ON by default; a
+ * self-signed endpoint needs its CA (DATABASE_SSL_CA) or an explicit
+ * DATABASE_SSL_NO_VERIFY=1 opt-out.
+ */
+function databaseSslOptions(): { rejectUnauthorized: boolean; ca?: string } {
+  const ca = process.env.DATABASE_SSL_CA;
+  return {
+    rejectUnauthorized: process.env.DATABASE_SSL_NO_VERIFY !== '1',
+    ...(ca ? { ca } : {}),
+  };
 }
 
 function redactUrl(url: string): string {
