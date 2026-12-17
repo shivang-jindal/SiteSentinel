@@ -33,6 +33,38 @@ export class GoogleSignInCancelled extends Error {
   }
 }
 
+/**
+ * A sign-in failure whose message is written for the person in front of the
+ * screen: what happened and what they can do about it.
+ */
+export class GoogleSignInError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'GoogleSignInError';
+  }
+}
+
+/** Turns Firebase's error code into an actionable message. */
+function messageForCode(code: string | undefined): string {
+  switch (code) {
+    case 'auth/popup-blocked':
+      return 'Your browser blocked the Google sign-in popup. Allow popups for this site and try again.';
+    case 'auth/unauthorized-domain':
+      return 'This domain is not authorized for Google sign-in. Add it under Authentication → Settings → Authorized domains in the Firebase console.';
+    case 'auth/operation-not-allowed':
+      return 'Google sign-in is not enabled for this Firebase project. Enable the Google provider in the Firebase console.';
+    case 'auth/invalid-api-key':
+    case 'auth/api-key-not-valid':
+      return 'Google sign-in is misconfigured for this deployment. Check the Firebase web configuration.';
+    case 'auth/network-request-failed':
+      return 'Network error during Google sign-in. Check your connection and try again.';
+    case 'auth/too-many-requests':
+      return 'Too many sign-in attempts. Wait a moment and try again.';
+    default:
+      return 'Google sign-in failed. Please try again.';
+  }
+}
+
 let authPromise: Promise<Auth> | null = null;
 
 async function firebaseAuth(): Promise<Auth> {
@@ -70,6 +102,6 @@ export async function requestGoogleIdToken(): Promise<string> {
     if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request') {
       throw new GoogleSignInCancelled();
     }
-    throw error;
+    throw new GoogleSignInError(messageForCode(code));
   }
 }
