@@ -12,7 +12,7 @@
  *     itself (Part F / F7).
  */
 
-import { and, desc, eq, gte, inArray, isNull, lte, sql, type SQL } from 'drizzle-orm';
+import { and, asc, desc, eq, gte, inArray, isNull, lte, sql, type SQL } from 'drizzle-orm';
 
 import type {
   IncidentActivityItem,
@@ -22,6 +22,7 @@ import type {
   IncidentStatus,
   Paginated,
 } from '@sitesentinel/shared';
+import { hostnameFromUrl, normalizeHostname } from '@sitesentinel/shared';
 
 import type { AppDatabase } from '../db/client.js';
 import {
@@ -576,6 +577,169 @@ export class IncidentService {
           gte(incidents.startedAt, since),
         ),
       );
+  }
+
+  /**
+   * Correlate unresolved incidents that probably share one cause.
+   *
+   * Two incidents are linked when they started within the window and their
+   * monitors share a hostname or a tag, or when they started within 15 minutes
+   * of each other (a possible infrastructure event). Clusters carry their
+   * evidence and a confidence label - shared host is the strongest signal.
+   * Nothing is merged or auto-resolved: this is a read-only hint for the person
+   * triaging.
+   */
+  async correlation(
+    organizationId: string,
+    options: { windowHours: number; incidentId?: string },
+  ) {
+    const rows = await this.db
+      .select({
+        id: incidents.id,
+        title: incidents.title,
+        severity: incidents.severity,
+        status: incidents.status,
+        startedAt: incidents.startedAt,
+      })
+      .from(incidents)
+      .where(
+        and(
+          eq(incidents.organizationId, organizationId),
+          inArray(incidents.status, OPEN_STATUSES),
+        ),
+      )
+      .orderBy(asc(incidents.startedAt));
+
+    const linkRows = await this.db
+      .select({
+        incidentId: incidentMonitors.incidentId,
+        monitorId: monitors.id,
+        monitorName: monitors.name,
+        target: monitors.targetUrlOrHost,
+        tags: monitors.tags,
+      })
+      .from(incidentMonitors)
+      .innerJoin(monitors, eq(monitors.id, incidentMonitors.monitorId))
+      .where(
+        and(
+          eq(incidentMonitors.organizationId, organizationId),
+          inArray(
+            incidentMonitors.incidentId,
+            rows.map((row) => row.id),
+          ),
+        ),
+      );
+
+    interface Facts {
+      hosts: Set<string>;
+      tags: Set<string>;
+      monitors: Array<{ id: string; name: string; target: string; host: string }>;
+    }
+    const facts = new Map<string, Facts>();
+    for (const row of rows) facts.set(row.id, { hosts: new Set(), tags: new Set(), monitors: [] });
+    for (const link of linkRows) {
+      const entry = facts.get(link.incidentId);
+      if (!entry) continue;
+      const host =
+        hostnameFromUrl(link.target) ?? normalizeHostname(link.target.split(':')[0] ?? '');
+      if (host) entry.hosts.add(host);
+      for (const tag of link.tags ?? []) entry.tags.add(tag.trim().toLowerCase());
+      entry.monitors.push({ id: link.monitorId, name: link.monitorName, target: link.target, host });
+    }
+
+    const parent = new Map(rows.map((row) => [row.id, row.id]));
+    const find = (value: string): string => {
+      let cursor = value;
+      while (parent.get(cursor) !== cursor) cursor = parent.get(cursor)!;
+      return cursor;
+    };
+    const union = (a: string, b: string) => {
+      const rootA = find(a);
+      const rootB = find(b);
+      if (rootA !== rootB) parent.set(rootA, rootB);
+    };
+
+    for (let i = 0; i < rows.length; i += 1) {
+      for (let j = i + 1; j < rows.length; j += 1) {
+        const a = rows[i]!;
+        const b = rows[j]!;
+        const minutes = Math.abs(a.startedAt.getTime() - b.startedAt.getTime()) / 60_000;
+        if (minutes > options.windowHours * 60) continue;
+        const factsA = facts.get(a.id)!;
+        const factsB = facts.get(b.id)!;
+        const sharedHost = [...factsA.hosts].some((host) => factsB.hosts.has(host));
+        const sharedTag = [...factsA.tags].some((tag) => factsB.tags.has(tag));
+        if (sharedHost || sharedTag || minutes <= 15) union(a.id, b.id);
+      }
+    }
+
+    const groups = new Map<string, string[]>();
+    for (const row of rows) {
+      const root = find(row.id);
+      groups.set(root, [...(groups.get(root) ?? []), row.id]);
+    }
+
+    const byId = new Map(rows.map((row) => [row.id, row]));
+    const clusters = [...groups.values()]
+      .filter((ids) => ids.length >= 2)
+      .map((ids) => {
+        const members = ids
+          .map((id) => byId.get(id)!)
+          .sort((a, b) => a.startedAt.getTime() - b.startedAt.getTime());
+        const hostCounts = new Map<string, number>();
+        const tagCounts = new Map<string, number>();
+        for (const id of ids) {
+          for (const host of facts.get(id)!.hosts) hostCounts.set(host, (hostCounts.get(host) ?? 0) + 1);
+          for (const tag of facts.get(id)!.tags) tagCounts.set(tag, (tagCounts.get(tag) ?? 0) + 1);
+        }
+        const sharedHosts = [...hostCounts.entries()].filter(([, count]) => count >= 2).map(([host]) => host).sort();
+        const sharedTags = [...tagCounts.entries()].filter(([, count]) => count >= 2).map(([tag]) => tag).sort();
+        const spreadMinutes = Math.round(
+          (members[members.length - 1]!.startedAt.getTime() - members[0]!.startedAt.getTime()) / 60_000,
+        );
+        return {
+          id: members[0]!.id,
+          incidentIds: ids,
+          incidents: members.map((member) => ({
+            id: member.id,
+            title: member.title,
+            severity: member.severity,
+            status: member.status,
+            startedAt: member.startedAt.toISOString(),
+            monitors: facts.get(member.id)!.monitors,
+          })),
+          sharedHosts,
+          sharedTags,
+          spreadMinutes,
+          confidence: sharedHosts.length > 0 ? ('high' as const) : sharedTags.length > 0 ? ('medium' as const) : ('low' as const),
+          evidence:
+            sharedHosts.length > 0
+              ? [`${sharedHosts.length} shared host(s): ${sharedHosts.join(', ')}`]
+              : sharedTags.length > 0
+                ? [`${sharedTags.length} shared tag(s): ${sharedTags.join(', ')}`]
+                : [`Started within ${spreadMinutes} minute(s) of each other - no shared host or tag`],
+        };
+      })
+      .sort((a, b) => {
+        const rank = { high: 0, medium: 1, low: 2 } as const;
+        return rank[a.confidence] - rank[b.confidence] || b.incidents.length - a.incidents.length;
+      });
+
+    const filtered = options.incidentId
+      ? clusters.filter((cluster) => cluster.incidentIds.includes(options.incidentId!))
+      : clusters;
+    const clusteredIncidents = new Set(clusters.flatMap((cluster) => cluster.incidentIds)).size;
+
+    return {
+      asOf: new Date().toISOString(),
+      windowHours: options.windowHours,
+      openIncidents: rows.length,
+      clusteredIncidents,
+      clusters: filtered,
+      note: options.incidentId && filtered.length === 0
+        ? 'This incident has no correlated open incident inside the window.'
+        : 'Correlation is a hint, not a diagnosis: it groups incidents by shared host, shared tag or simultaneous start. Nothing is merged or resolved automatically.',
+    };
   }
 
   async requireIncident(organizationId: string, incidentId: string) {

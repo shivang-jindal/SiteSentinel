@@ -336,6 +336,24 @@ export const resolveIncidentSchema = z.object({
   reason: z.string().trim().min(3, 'Give a resolution reason').max(1000),
 });
 
+/** Correlation window for grouping simultaneous incidents. */
+export const incidentCorrelationQuerySchema = z.object({
+  windowHours: z.coerce.number().int().min(1).max(168).default(6),
+  incidentId: uuid.optional(),
+});
+
+/* -------------------------------------------------------------------------- */
+/* Certificates                                                               */
+/* -------------------------------------------------------------------------- */
+
+export const certificateAssignmentSchema = z.object({
+  hostname: z.string().trim().min(1, 'Choose a host').max(253),
+  /** Null removes the assignment. */
+  ownerUserId: uuid.nullable(),
+  remindDaysBefore: z.number().int().min(1).max(365).default(30),
+  note: z.string().trim().max(500).nullable().optional(),
+});
+
 /* -------------------------------------------------------------------------- */
 /* Alert channels                                                             */
 /* -------------------------------------------------------------------------- */

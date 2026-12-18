@@ -644,6 +644,36 @@ export const domainChecks = pgTable(
 );
 
 /* -------------------------------------------------------------------------- */
+/* Certificate ownership                                                      */
+/* -------------------------------------------------------------------------- */
+
+/**
+ * Who is responsible for renewing a host's certificate, and how early they
+ * want to be reminded. Keyed by hostname rather than monitor: two monitors can
+ * check the same host and must not produce two owners.
+ */
+export const certificateAssignments = pgTable(
+  'certificate_assignments',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    organizationId: uuid('organization_id')
+      .notNull()
+      .references(() => organizations.id, { onDelete: 'cascade' }),
+    hostname: text('hostname').notNull(),
+    ownerUserId: uuid('owner_user_id').references(() => users.id, { onDelete: 'set null' }),
+    remindDaysBefore: integer('remind_days_before').notNull().default(30),
+    note: text('note'),
+    updatedBy: uuid('updated_by').references(() => users.id, { onDelete: 'set null' }),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().default(now),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().default(now),
+  },
+  (table) => [
+    uniqueIndex('certificate_assignments_org_host_idx').on(table.organizationId, table.hostname),
+    index('certificate_assignments_org_idx').on(table.organizationId),
+  ],
+);
+
+/* -------------------------------------------------------------------------- */
 /* Probe leases (Part F / F4.2)                                               */
 /* -------------------------------------------------------------------------- */
 
@@ -748,6 +778,7 @@ export type StatusPage = typeof statusPages.$inferSelect;
 export type StatusPageMonitor = typeof statusPageMonitors.$inferSelect;
 export type DomainCheck = typeof domainChecks.$inferSelect;
 export type MonitorLock = typeof monitorLocks.$inferSelect;
+export type CertificateAssignment = typeof certificateAssignments.$inferSelect;
 export type AuditEvent = typeof auditEvents.$inferSelect;
 export type BackgroundJob = typeof backgroundJobs.$inferSelect;
 export type EmailMessage = typeof emailMessages.$inferSelect;

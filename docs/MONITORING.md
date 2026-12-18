@@ -37,10 +37,33 @@ Endpoints:
 | Method | Path | Purpose |
 | --- | --- | --- |
 | `GET` | `/api/v1/:organizationId/ssl` | Organization-wide certificate inventory, counts and countdowns |
+| `GET` | `/api/v1/:organizationId/ssl/certificates` | Rotation inventory grouped per host with owners and reminder states |
+| `PUT` | `/api/v1/:organizationId/ssl/assignments` | Assign (or clear) an owner and reminder window for a host |
 | `GET` | `/api/v1/:organizationId/ssl/:monitorId` | Latest handshake for one monitor |
 
 The inventory is ordered by urgency (expired first, then the soonest expiry,
 then unavailable monitors) and is tenant scoped.
+
+### Certificate rotation reminders
+
+`ssl/certificates` groups the same handshake facts **per hostname**: two
+monitors checking one host produce one entry, and the most urgent available
+handshake wins. Each host carries the responsible person, a reminder window
+(default 30 days) and a derived `reminderState`:
+
+- `expired` - the handshake recorded an expiry in the past;
+- `due` - inside the owner's reminder window;
+- `upcoming` - inside 30 days but outside the window;
+- `ok` - further out;
+- `unavailable` - no handshake has been recorded; never treated as expired.
+
+`reminderDueAt` is the date the window opens (expiry minus the window). The
+assignment is stored per `(organization, hostname)` in
+`certificate_assignments`; `ownerUserId: null` clears it. Only hosts that have
+actually been checked can be assigned, the owner must be an active member of
+the organization, and both assignment and clearing are audited. SiteSentinel
+does not send the reminder itself: this is the ownership and rotation
+dashboard, not a delivery claim.
 
 ## Incidents and the timeline
 
@@ -62,6 +85,22 @@ The organization activity feed reads those persisted rows:
 
 Operators can acknowledge (with an optional note), add internal notes, change
 severity and resolve with a required reason. All actions are audit logged.
+
+### Correlating incidents
+
+`GET /api/v1/:organizationId/incidents/correlation?windowHours=6` groups
+unresolved incidents that probably share one cause. Two incidents are linked
+when they started inside the window and:
+
+- their monitors share a hostname (strongest), or
+- their monitors share a tag, or
+- they started within 15 minutes of each other.
+
+Clusters report their shared hosts and tags, the time spread, every involved
+monitor and a confidence (`high` for a shared host, `medium` for a shared tag,
+`low` for time proximity alone). Pass `incidentId` to see only the cluster of
+one incident. Correlation is read-only: incidents are never merged,
+auto-resolved or hidden from the list.
 
 ## Maintenance windows
 

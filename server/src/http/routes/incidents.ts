@@ -3,6 +3,7 @@ import { z } from 'zod';
 
 import {
   acknowledgeIncidentSchema,
+  incidentCorrelationQuerySchema,
   incidentListQuerySchema,
   incidentNoteSchema,
   incidentUpdateSchema,
@@ -38,6 +39,30 @@ export function incidentRouter(services: Services): Router {
     asyncHandler(async (req, res) => {
       const { limit } = req.query as unknown as { limit: number };
       res.json({ activity: await services.incidents.activity(req.organization!.id, limit) });
+    }),
+  );
+
+  /**
+   * Correlation hint across unresolved incidents. Registered before
+   * `/:incidentId` so the literal path is never read as an incident id.
+   */
+  router.get(
+    '/correlation',
+    validate({ query: incidentCorrelationQuerySchema }),
+    asyncHandler(async (req, res) => {
+      const { windowHours, incidentId } = req.query as unknown as {
+        windowHours: number;
+        incidentId?: string;
+      };
+      if (incidentId) {
+        await services.incidents.requireIncident(req.organization!.id, incidentId);
+      }
+      res.json(
+        await services.incidents.correlation(req.organization!.id, {
+          windowHours,
+          ...(incidentId ? { incidentId } : {}),
+        }),
+      );
     }),
   );
 

@@ -4,6 +4,7 @@ import { AppShell } from './components/AppShell';
 import { SessionProvider, useSession } from './lib/session';
 import { AcceptInvitationPage } from './pages/AcceptInvitation';
 import { AlertsPage } from './pages/Alerts';
+import { CertificatesPage } from './pages/Certificates';
 import { CreateMonitorPage } from './pages/CreateMonitor';
 import { CreateOrganizationPage } from './pages/CreateOrganization';
 import { DashboardPage } from './pages/Dashboard';
@@ -83,6 +84,7 @@ function OrganizationLayout() {
         <Route path="monitors" element={<MonitorsPage />} />
         <Route path="monitors/new" element={<CreateMonitorPage />} />
         <Route path="monitors/:monitorId" element={<MonitorDetailPage />} />
+        <Route path="certificates" element={<CertificatesPage />} />
         <Route path="incidents" element={<IncidentsPage />} />
         <Route path="incidents/:incidentId" element={<IncidentDetailPage />} />
         <Route path="alerts" element={<AlertsPage />} />

@@ -16,6 +16,7 @@ import type { EmailAdapter } from './integrations/email/types.js';
 import { JobQueue } from './jobs/queue.js';
 import { AlertService } from './services/alert.service.js';
 import { AuditService } from './services/audit.service.js';
+import { CertificateService } from './services/certificate.service.js';
 import { AuthService } from './services/auth.service.js';
 import { DashboardService } from './services/dashboard.service.js';
 import { EmailService } from './services/email.service.js';
@@ -35,6 +36,7 @@ export interface Services {
   auth: AuthService;
   organizations: OrganizationService;
   monitors: MonitorService;
+  certificates: CertificateService;
   probes: ProbeService;
   incidents: IncidentService;
   alerts: AlertService;
@@ -61,6 +63,7 @@ export function createServices(options: {
   const auth = new AuthService(db, config.session.ttlHours, config.firebase.projectId);
   const organizations = new OrganizationService(db, audit);
   const monitors = new MonitorService(db, audit);
+  const certificates = new CertificateService(db, audit, monitors);
   const incidents = new IncidentService(db, audit);
   const maintenance = new MaintenanceService(db, audit);
   const email = new EmailService(
@@ -90,6 +93,7 @@ export function createServices(options: {
     auth,
     organizations,
     monitors,
+    certificates,
     probes,
     incidents,
     alerts,

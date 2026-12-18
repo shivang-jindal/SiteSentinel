@@ -24,6 +24,7 @@ const NAV: NavItem[] = [
   },
   { to: '/monitors', label: 'Monitors', icon: <Icon path="M10 3a7 7 0 1 0 0 14 7 7 0 0 0 0-14ZM10 6.5V10l2.5 1.5" /> },
   { to: '/incidents', label: 'Incidents', icon: <Icon path="M10 6.5v4.5M10 14h.01M8.6 2.9 2.3 14.4A1.6 1.6 0 0 0 3.7 17h12.6a1.6 1.6 0 0 0 1.4-2.6L11.4 2.9a1.6 1.6 0 0 0-2.8 0Z" /> },
+  { to: '/certificates', label: 'Certificates', icon: <Icon path="M6 2.5h8v5H6zM4 7.5h12v5H4zM7 12.5h6v5l-3-2-3 2z" /> },
   { to: '/maintenance', label: 'Maintenance', icon: <Icon path="M11 2.5 4 11h4.5L9 17.5 16 9h-4.5z" /> },
   { to: '/status-pages', label: 'Status pages', icon: <Icon path="M3 4.5h14v9H3zM7 17h6M10 13.5V17M6.5 8h4M6.5 10.5h7" /> },
   { to: '/alerts', label: 'Alerts', icon: <Icon path="M10 3a5 5 0 0 0-5 5v3l-1.5 2.5h13L15 11V8a5 5 0 0 0-5-5ZM8 15a2 2 0 0 0 4 0" /> },

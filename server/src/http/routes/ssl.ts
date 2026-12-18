@@ -1,7 +1,9 @@
 import { Router } from 'express';
 
+import { certificateAssignmentSchema } from '@sitesentinel/shared';
+
 import type { Services } from '../../container.js';
-import { asyncHandler } from '../middleware.js';
+import { asyncHandler, requirePermission } from '../middleware.js';
 import { validate } from '../validate.js';
 import { idParamSchema, withOrganization } from './params.js';
 
@@ -26,6 +28,38 @@ export function sslRouter(services: Services): Router {
         ...(await services.monitors.sslOverview(req.organization!.id)),
         note: 'Countdowns are measured from now against the expiry reported by the last real TLS handshake. A monitor without a handshake is "unavailable", never "expired".',
       });
+    }),
+  );
+
+  /**
+   * Certificate rotation inventory: the same handshake facts grouped per host,
+   * plus the responsible person and the derived reminder state.
+   */
+  router.get(
+    '/certificates',
+    asyncHandler(async (req, res) => {
+      res.json(await services.certificates.inventory(req.organization!.id));
+    }),
+  );
+
+  router.put(
+    '/assignments',
+    requirePermission('monitor.edit'),
+    validate({ body: certificateAssignmentSchema }),
+    asyncHandler(async (req, res) => {
+      res.json(
+        await services.certificates.assign(
+          req.organization!.id,
+          req.principal!.user.id,
+          req.body as {
+            hostname: string;
+            ownerUserId: string | null;
+            remindDaysBefore: number;
+            note?: string | null;
+          },
+          { requestId: req.requestId, ipAddress: req.clientIp },
+        ),
+      );
     }),
   );
 

@@ -16,6 +16,8 @@
 - **Multi-Protocol Probes**: HTTP/HTTPS, TCP, SSL/TLS, DNS
 - **SSRF-Hardened**: IPv4/IPv6 allow/deny lists, NAT64/loopback protection
 - **Incidents**: Auto-open/close, severity, escalation policies, persisted timeline with acknowledge, notes and resolution
+- **Incident Correlation**: Unresolved incidents grouped by shared host, shared tag or simultaneous start, with evidence and confidence - a hint, never an automatic merge
+- **Certificate Rotation**: Per-host expiry inventory with owner assignment and reminder windows derived from real TLS handshakes
 - **Alert Channels**: Email, webhook, PagerDuty, Slack
 - **Status Pages**: Public/private, custom domains, branding
 - **Maintenance Windows**: Scheduled, suppressed alerts, timezone-aware recurrence
@@ -121,7 +123,7 @@ server (`npm run db:seed && npm run dev`).
 | `npm run dev` | Start dev servers (client + server) |
 | `npm run build` | Production build |
 | `npm run verify` | Typecheck + Lint + Test + Build |
-| `npm test` | Unit/integration tests (160 passing) |
+| `npm test` | Unit/integration tests (165 passing) |
 | `npm run db:generate` | Generate Drizzle migrations |
 | `npm run db:migrate` | Run migrations |
 | `npm run smoke` | Smoke test against running instance |

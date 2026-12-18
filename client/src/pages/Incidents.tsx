@@ -5,7 +5,7 @@ import { Link, useSearchParams } from 'react-router-dom';
 import type { IncidentListItem, IncidentSeverity, IncidentStatus, Paginated } from '@sitesentinel/shared';
 import { INCIDENT_SEVERITIES, INCIDENT_STATUSES, INCIDENT_STATUS_LABELS } from '@sitesentinel/shared';
 
-import { Badge, Button, EmptyState, ErrorState, Input, PageHeader, Select, TableSkeleton, type BadgeTone } from '../components/ui';
+import { Badge, Button, Card, EmptyState, ErrorState, Input, PageHeader, Select, TableSkeleton, type BadgeTone } from '../components/ui';
 import { api } from '../lib/api';
 import { countLabel, formatDuration, relativeTime } from '../lib/format';
 import { useSession } from '../lib/session';
@@ -20,6 +20,100 @@ export function statusTone(status: IncidentStatus): BadgeTone {
   if (status === 'resolved') return 'success';
   if (status === 'acknowledged') return 'warning';
   return 'danger';
+}
+
+interface CorrelationReport {
+  asOf: string;
+  windowHours: number;
+  openIncidents: number;
+  clusteredIncidents: number;
+  clusters: Array<{
+    id: string;
+    incidentIds: string[];
+    incidents: Array<{
+      id: string;
+      title: string;
+      severity: IncidentSeverity;
+      status: IncidentStatus;
+      startedAt: string;
+      monitors: Array<{ id: string; name: string; target: string; host: string }>;
+    }>;
+    sharedHosts: string[];
+    sharedTags: string[];
+    spreadMinutes: number;
+    confidence: 'high' | 'medium' | 'low';
+    evidence: string[];
+  }>;
+  note: string;
+}
+
+/**
+ * Correlation hint across unresolved incidents. It never merges or resolves
+ * anything: each incident stays its own record and the cluster only says why
+ * they might share a cause.
+ */
+function CorrelationCard({ organizationId }: { organizationId: string }) {
+  const report = useQuery({
+    queryKey: ['sitesentinel', organizationId, 'incident-correlation'],
+    queryFn: () => api.get<CorrelationReport>(`/${organizationId}/incidents/correlation`),
+    enabled: Boolean(organizationId),
+  });
+
+  const data = report.data;
+  if (report.isError) return null;
+  if (!data || data.openIncidents < 2) return null;
+
+  const confidenceTone: Record<'high' | 'medium' | 'low', BadgeTone> = {
+    high: 'danger',
+    medium: 'warning',
+    low: 'neutral',
+  };
+
+  return (
+    <Card
+      title="Possible correlated incidents"
+      description={`Within ${data.windowHours}h of each other. A hint, not a diagnosis - nothing is merged or resolved automatically.`}
+      className="mb-4"
+    >
+      {data.clusters.length === 0 ? (
+        <p className="text-sm text-ink-muted">
+          {data.openIncidents} unresolved incident(s) are open, but none share a host, a tag or a start time.
+        </p>
+      ) : (
+        <ul className="space-y-3">
+          {data.clusters.map((cluster) => (
+            <li key={cluster.id} className="rounded-lg border border-line p-3">
+              <div className="flex flex-wrap items-center gap-2">
+                <Badge tone={confidenceTone[cluster.confidence]}>
+                  {cluster.confidence} confidence
+                </Badge>
+                <span className="text-xs text-ink-muted">
+                  {cluster.incidents.length} incident(s) within {cluster.spreadMinutes} minute(s)
+                </span>
+              </div>
+              <ul className="mt-2 space-y-1">
+                {cluster.incidents.map((incident) => (
+                  <li key={incident.id} className="flex flex-wrap items-center gap-2 text-sm">
+                    <Link
+                      to={`/${organizationId}/incidents/${incident.id}`}
+                      className="text-ink no-underline hover:text-brand-400"
+                    >
+                      {incident.title}
+                    </Link>
+                    <Badge tone={severityTone(incident.severity)}>{incident.severity}</Badge>
+                    <span className="text-xs text-ink-subtle">
+                      {relativeTime(incident.startedAt)} · {incident.monitors.map((monitor) => monitor.name).join(', ')}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+              <p className="mt-2 text-xs text-ink-muted">{cluster.evidence.join(' · ')}</p>
+            </li>
+          ))}
+        </ul>
+      )}
+    </Card>
+  );
 }
 
 export function IncidentsPage() {
@@ -63,6 +157,8 @@ export function IncidentsPage() {
         title="Incidents"
         description="Every outage that crossed a monitor's failure threshold, with its persisted timeline."
       />
+
+      <CorrelationCard organizationId={activeOrganizationId ?? ''} />
 
       {monitorIdFilter ? (
         <div className="mb-4 flex flex-wrap items-center gap-2 text-sm text-ink-muted">
