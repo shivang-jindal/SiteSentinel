@@ -1,0 +1,9 @@
+﻿{
+  "targets": {
+    "nexhub-github": {
+      "hosting": {
+        "sitesentinel": ["sitesentinel-nex"]
+      }
+    }
+  }
+}
