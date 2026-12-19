@@ -22,8 +22,9 @@
 - **Status Pages**: Public/private, custom domains, branding
 - **Maintenance Windows**: Scheduled, suppressed alerts, timezone-aware recurrence
 - **SSL/TLS**: Expiry tracking with a live countdown, chain validation, OCSP
-- **Operations UI**: Dashboard, monitor detail, incident center, maintenance manager, status pages, alert rules and organization settings
-- **Tests**: Engine, SSRF, probe, certificate, incident, maintenance and status-page suites (all passing)
+- **Operations UI**: Dashboard, monitor detail, incident center, maintenance manager, status pages, alert rules, CSV exports and organization settings
+- **CSV Exports**: Monitors, check history, incidents and alert deliveries, tenant-scoped, formula-escaped and audit-logged
+- **Tests**: Engine, SSRF, probe, certificate, incident, maintenance, status-page and export suites (all passing)
 
 ---
 
@@ -123,7 +124,7 @@ server (`npm run db:seed && npm run dev`).
 | `npm run dev` | Start dev servers (client + server) |
 | `npm run build` | Production build |
 | `npm run verify` | Typecheck + Lint + Test + Build |
-| `npm test` | Unit/integration tests (165 passing) |
+| `npm test` | Unit/integration tests (171 passing) |
 | `npm run db:generate` | Generate Drizzle migrations |
 | `npm run db:migrate` | Run migrations |
 | `npm run smoke` | Smoke test against running instance |
