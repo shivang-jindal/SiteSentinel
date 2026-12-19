@@ -8,6 +8,7 @@ import { CertificatesPage } from './pages/Certificates';
 import { CreateMonitorPage } from './pages/CreateMonitor';
 import { CreateOrganizationPage } from './pages/CreateOrganization';
 import { DashboardPage } from './pages/Dashboard';
+import { ExportsPage } from './pages/Exports';
 import { IncidentDetailPage } from './pages/IncidentDetail';
 import { IncidentsPage } from './pages/Incidents';
 import { LoginPage } from './pages/Login';
@@ -90,6 +91,7 @@ function OrganizationLayout() {
         <Route path="alerts" element={<AlertsPage />} />
         <Route path="maintenance" element={<MaintenancePage />} />
         <Route path="status-pages" element={<StatusPagesPage />} />
+        <Route path="exports" element={<ExportsPage />} />
         <Route path="settings" element={<SettingsPage />} />
         <Route path="*" element={<NotFoundPage />} />
       </Routes>
