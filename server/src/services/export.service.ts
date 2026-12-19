@@ -191,7 +191,7 @@ export class ExportService {
         status: incidents.status,
         acknowledgedAt: incidents.acknowledgedAt,
         resolvedAt: incidents.resolvedAt,
-        durationSeconds: sql<number>`coalesce(extract(epoch from (${incidents.resolvedAt} - ${incidents.startedAt})), 0)::bigint`,
+        durationSeconds: sql<number>`coalesce(extract(epoch from (coalesce(${incidents.resolvedAt}, now()) - ${incidents.startedAt})), 0)::bigint`,
         resolutionReason: incidents.resolutionReason,
         maintenance: sql<boolean>`${incidents.maintenanceWindowId} is not null`,
       })
@@ -199,7 +199,7 @@ export class ExportService {
       .where(and(...filters))
       .orderBy(desc(incidents.startedAt));
 
-    const links = rows.length > 0 ? await this.monitorNames(rows.map((row) => row.title)) : new Map();
+    const links = rows.length > 0 ? await this.monitorNames(organizationId, rows.map((row) => row.title)) : new Map();
 
     return {
       filename,
@@ -289,12 +289,16 @@ export class ExportService {
     };
   }
 
-  private async monitorNames(titles: string[]): Promise<Map<string, string>> {
+  private async monitorNames(organizationId: string, titles: string[]): Promise<Map<string, string>> {
     const rows = await this.db
       .select({ title: incidents.title, name: monitors.name })
       .from(incidentMonitors)
       .innerJoin(incidents, eq(incidents.id, incidentMonitors.incidentId))
-      .innerJoin(monitors, eq(monitors.id, incidentMonitors.monitorId));
+      .innerJoin(monitors, eq(monitors.id, incidentMonitors.monitorId))
+      // Titles are not unique across tenants: two organizations can both have
+      // an incident called "API is not responding". Without this filter one
+      // tenant's monitor names would appear in another tenant's export.
+      .where(eq(incidents.organizationId, organizationId));
     const wanted = new Set(titles);
     const map = new Map<string, string[]>();
     for (const row of rows) {
