@@ -231,13 +231,16 @@ function classifyIpv4(address: number): AddressVerdict {
 
 function matchesIpv6Prefix(bytes: Uint8Array, prefixHex: string, bits: number): boolean {
   const fullBytes = bits >> 3;
-  for (let index = 0; index < fullBytes; index += 1) {
-    if (bytes[index] !== Number.parseInt(prefixHex.slice(index * 2, index * 2 + 2), 16)) return false;
-  }
   const remainder = bits % 8;
+  // Callers pass short prefixes ("2001" for a /32); pad so every compared
+  // byte has a hex pair instead of comparing against NaN.
+  const prefix = prefixHex.padEnd((fullBytes + (remainder ? 1 : 0)) * 2, '0');
+  for (let index = 0; index < fullBytes; index += 1) {
+    if (bytes[index] !== Number.parseInt(prefix.slice(index * 2, index * 2 + 2), 16)) return false;
+  }
   if (remainder === 0) return true;
   const mask = (0xff << (8 - remainder)) & 0xff;
-  return (bytes[fullBytes]! & mask) === (Number.parseInt(prefixHex.slice(fullBytes * 2, fullBytes * 2 + 2), 16) & mask);
+  return (bytes[fullBytes]! & mask) === (Number.parseInt(prefix.slice(fullBytes * 2, fullBytes * 2 + 2), 16) & mask);
 }
 
 function embeddedIpv4(bytes: Uint8Array, offset: number): number {

@@ -73,6 +73,9 @@ describe('address classification', () => {
     ['::ffff:10.0.0.1', /IPv4-mapped/i],
     ['64:ff9b::127.0.0.1', /NAT64/i],
     ['2002:7f00:0001::', /6to4/i],
+    // Short hex prefixes must be zero-padded, not compared as NaN.
+    ['100::1', /discard-only/i],
+    ['2001:0:4136:e378:8000:63bf:3fff:fdd2', /Teredo/i],
   ];
 
   it.each(blocked)('refuses %s with an explanation', (address, reason) => {
@@ -303,23 +306,16 @@ describe('monitor creation refuses unsafe targets', () => {
 });
 
 /**
- * KNOWN DEFECT, encoded so it cannot be forgotten.
+ * The update path now enforces the same SSRF policy as create.
  *
- * `createMonitorSchema` runs the SSRF policy (`targetProblem`) but
- * `updateMonitorSchema` only validates `target` as a non-empty string, and
- * `MonitorService.normalizeTarget` re-parses it with `new URL(...)` without
- * re-running `checkHttpTarget`. The stored target can therefore be moved to a
- * blocked address through PATCH even though POST refuses it.
- *
- * It is not a live SSRF - `probeHttp` re-validates every target before opening a
- * socket, and `engine.test.ts` proves the probe reports `blocked_address`
- * instead of connecting - but the API's own rule is inconsistently enforced.
- *
- * Delete this test (or invert it) once `updateMonitorSchema` validates the
- * target with the same policy as create.
+ * `createMonitorSchema` runs the policy (`targetProblem`); `updateMonitorSchema`
+ * cannot, because it does not know the monitor type. `MonitorService`
+ * normalizes every target through `checkHttpTarget` / `checkTcpTarget` /
+ * `checkHostnameTarget`, so a PATCH can no longer move a stored target onto a
+ * blocked address even though the schema only requires a non-empty string.
  */
-describe('known defect: monitor update does not re-run the SSRF policy', () => {
-  it.fails('KNOWN BUG: PATCH must refuse loopback exactly like POST does', async () => {
+describe('monitor update enforces the SSRF policy', () => {
+  it('refuses loopback on PATCH exactly like POST', async () => {
     const created = await agent
       .post(`/api/v1/${tenant.organization.id}/monitors`)
       .send(monitorBody({ target: 'https://example.com/', name: 'Update policy probe' }))
@@ -329,9 +325,15 @@ describe('known defect: monitor update does not re-run the SSRF policy', () => {
       .patch(`/api/v1/${tenant.organization.id}/monitors/${created.body.monitor.id}`)
       .send({ target: 'http://127.0.0.1/' });
 
-    // This is what the API *should* answer, with the same reason POST gives.
     expect(patched.status).toBe(400);
     expect(patched.body.error?.fields?.target?.join(' ')).toMatch(/blocked/i);
+
+    // A public target is still accepted.
+    const ok = await agent
+      .patch(`/api/v1/${tenant.organization.id}/monitors/${created.body.monitor.id}`)
+      .send({ target: 'https://example.net/health' })
+      .expect(200);
+    expect(ok.body.monitor.target).toBe('https://example.net/health');
   });
 });
 

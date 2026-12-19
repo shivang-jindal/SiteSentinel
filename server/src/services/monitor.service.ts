@@ -34,7 +34,9 @@ import {
   STALE_CHECK_INTERVAL_MULTIPLIER,
   UPTIME_METHOD_LABEL,
   ALLOWED_TCP_PORTS,
+  ALLOWED_HTTP_PORTS,
   checkHostnameTarget,
+  checkHttpTarget,
   checkTcpTarget,
   hostnameFromUrl,
   normalizeHostname,
@@ -1035,9 +1037,12 @@ function normalizeTarget(
   raw: string,
 ): { value: string } {
   if (monitorType === 'http' || monitorType === 'http_keyword') {
-    const parsed = new URL(raw.trim());
-    parsed.hash = '';
-    return { value: parsed.toString() };
+    // The same policy as create: protocol, credentials, hostname, literal
+    // address and port. Without it a PATCH could move a monitor onto loopback
+    // even though POST refuses it.
+    const checked = checkHttpTarget(raw.trim(), ALLOWED_HTTP_PORTS);
+    if (!checked.ok) throw badRequest(checked.reason, { target: [checked.reason] });
+    return { value: checked.url };
   }
   if (monitorType === 'tcp') {
     const checked = checkTcpTarget(raw.trim(), ALLOWED_TCP_PORTS);
